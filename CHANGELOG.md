@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0-rc1+p010 — a polish pass over every surface
+
+- One consistent family of buttons and text fields across the workshop, the shelf key and the melt dialog, with hover, pressed, focus and disabled states.
+- Station titles read as engraved brass plaques; the Privacy Plate shows its lock again; the Jar Shelf explains its three bead states.
+- The half-open curtain now shows the whole bench, and the microphone chip moves aside so it never covers the curtain tabs.
+- Correcting a memory happens inline in the row instead of a browser pop-up.
+- Phone layout repaired: the shelf no longer runs off the screen, memory buttons no longer squeeze the text, and the gears no longer overlap the gauge.
+- Captions no longer show double spaces between words.
+- Body type is Charter, a macOS system font; still no bundled or downloaded fonts.
+- Behaviour, ids, API calls and safety and privacy copy are unchanged. 186 of 188 Python tests pass on Linux (the failure is the macOS-only launcher check, one is skipped), 27 JavaScript checks pass, and the browser acceptance run passes in headless Chromium with a new inline-correction check. Not yet viewed on the Mac or the M3.
+
 ## 1.3.0-rc1+p009 — a little more back, and she chooses the day
 
 - The workshop tone vials now steer the companion; at the default tone it says a bit more (two or three sentences, a gentle follow-up about every other reply).

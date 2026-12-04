@@ -5,11 +5,13 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { chromium } = require("/Applications/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/playwright");
+// The build Mac uses its bundled Playwright and Brave; elsewhere set HEARTH_PLAYWRIGHT / HEARTH_BROWSER
+// (HEARTH_BROWSER=default uses Playwright's own Chromium).
+const { chromium } = require(process.env.HEARTH_PLAYWRIGHT || "/Applications/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/playwright");
 const root = new URL("..", import.meta.url).pathname;
 const origin = "http://127.0.0.1:4174";
 const password = "synthetic-browser-acceptance";
-const brave = "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser";
+const brave = process.env.HEARTH_BROWSER === "default" ? undefined : (process.env.HEARTH_BROWSER || "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser");
 const python = [process.env.HEARTH_TEST_PYTHON, `${root}.venv-ai/bin/python`, `${root}.venv/bin/python`].find((candidate) => candidate && existsSync(candidate));
 if (!python) throw new Error("No Hearth test Python found; set HEARTH_TEST_PYTHON");
 
@@ -102,6 +104,20 @@ try {
   assert.equal(Number(await warmth.getAttribute("aria-valuenow")), Math.min(100, warmthBefore + 5));
   assert.match(await warmth.getAttribute("aria-valuetext"), /Warmth, \d+ percent/);
   process.stdout.write("shelf checked\n");
+
+  // Memory correction is an inline editor (no window.prompt): Escape cancels without closing the curtain, Enter saves.
+  await page.locator('#memlist button[data-a="correct"]').first().click();
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "fixIn");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#fixIn").count(), 0);
+  assert.equal(await page.locator("#back").getAttribute("inert"), null);
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.a), "correct");
+  await page.locator('#memlist button[data-a="correct"]').first().click();
+  await page.locator("#fixIn").fill("Synthetic corrected wording");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => /Synthetic corrected wording/.test(document.querySelector("#memlist").innerText));
+  assert.match(await page.locator("#memlist").innerText(), /Corrected by her/i);
+  process.stdout.write("memory correction checked\n");
 
   await page.evaluate(() => window.hearthRealtime.receive({ type: "assistant.delivered", v: 1, ts: 100, turn_id: "browser-check", text_so_far: "Only delivered words appear", final: false }));
   assert.equal((await page.locator("#cap").innerText()).trim(), "Only delivered words appear");

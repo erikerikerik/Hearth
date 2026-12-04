@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07060b">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2307060b%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2217%22 fill=%22%235a1a4f%22 fill-opacity=%22.55%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2219%22 fill=%22none%22 stroke=%22%23e59ae6%22 stroke-width=%223%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2222%22 fill=%22none%22 stroke=%22%23f3c7f0%22 stroke-opacity=%22.55%22 stroke-width=%221.2%22/%3E%3C/svg%3E">
 <title>Hearth and Workshop</title>
 <style>
 :root{
@@ -10,7 +13,7 @@
   --ink:#120b07; --wood:#2a1a0f; --wood2:#3b2514; --wood3:#4a3019;
   --amber:#f0a94a; --ember:#e0693a; --moon:#7fd6cf; --moon2:#4aa3b8; --violet:#9a86e0;
   --brass:#c9a35b; --brass2:#8a6a35; --paper:#f3e6cc; --paper2:#cdbb98; --slate:#16262e; --sage:#8fbf7a;
-  --serif:Georgia,'Times New Roman',Times,serif; --caps:Georgia,'Times New Roman',Times,serif; --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,'Liberation Mono',monospace;
+  --serif:Charter,'Bitstream Charter','Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif; --caps:var(--serif); --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,'Liberation Mono',monospace;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -156,7 +159,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #well{position:absolute;left:50%;top:50%;width:50%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
   background:radial-gradient(closest-side,rgba(6,4,10,.5) 0,rgba(6,4,10,.38) 55%,rgba(6,4,10,0) 100%);display:flex;align-items:center;justify-content:center;padding:13%;pointer-events:none}
 #cap{margin:0;text-align:center;font-size:clamp(15px,2.35vh,21px);line-height:1.28;text-wrap:balance;max-width:100%;color:var(--paper);text-shadow:0 1px 6px #000}
-#cap span{display:inline-block;margin-right:.28em;animation:wd .45s both}
+#cap span{display:inline-block;animation:wd .45s both}
 #cap.user span{font-style:italic;color:#cfeee9}
 #cap.idle{opacity:.55;font-style:italic}
 @keyframes wd{from{opacity:0;transform:translateY(4px);filter:blur(3px)}}
@@ -368,6 +371,201 @@ button{font:inherit;color:inherit;cursor:pointer}
   .flame,.fl,.gear,.bgcog,.vial .bub{animation-duration:0s;animation:none}
   #cap span{animation:none}
 }
+
+/* ================= P010 polish layer =================
+   One pass over every surface: shared controls, readable plaques, filled empty space,
+   narrow-screen repairs and calmer motion. Behaviour and ids are unchanged. */
+:root{
+  --brass-hi:#e2c27e; --line:rgba(201,163,91,.42); --line-soft:rgba(201,163,91,.2);
+  --danger:#c56a43; --danger-ink:#f4c9b3; --ok-ink:#d3ebc5; --err:#f0a58a;
+  --well:rgba(8,5,2,.5); --r-sm:6px; --r-md:9px;
+  --ease-out:cubic-bezier(.2,.8,.25,1);
+}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-kerning:normal}
+::selection{background:rgba(240,169,74,.35);color:#fff6e4}
+#back ::-webkit-scrollbar{width:8px;height:8px}
+#back ::-webkit-scrollbar-thumb{background:rgba(201,163,91,.28);border-radius:8px}
+#back ::-webkit-scrollbar-track{background:transparent}
+#back *{scrollbar-width:thin;scrollbar-color:rgba(201,163,91,.3) transparent}
+
+/* --- plaques: station titles read as engraved brass --- */
+.station h2,.station h3{font-variant-caps:all-small-caps;font-size:21px;letter-spacing:.09em;color:var(--brass-hi);opacity:1;
+  text-shadow:0 1px 0 rgba(0,0,0,.9),0 -1px 0 rgba(255,230,170,.08);flex-wrap:wrap;row-gap:0;line-height:1.15}
+.station small{font-variant-caps:normal;letter-spacing:.01em;font-size:13.5px;opacity:.8}
+.try h3{font-size:19px}
+
+/* --- one family of small brass buttons --- */
+.mrow button,.lcard .cyc,.lan button.cyc,.try .reset,.addnote,.hear{
+  font-family:var(--mono);font-size:11.5px;letter-spacing:.03em;line-height:1.2;min-height:28px;padding:5px 11px;border-radius:var(--r-sm);
+  border:1px solid var(--line);color:var(--paper);
+  background:linear-gradient(180deg,rgba(255,230,180,.07),rgba(0,0,0,.28));
+  box-shadow:inset 0 1px 0 rgba(255,235,190,.07),0 1px 2px rgba(0,0,0,.45);
+  transition:background .2s,border-color .2s,color .2s,transform .12s}
+.mrow button:hover,.lcard .cyc:hover,.lan button.cyc:hover,.try .reset:hover,.addnote:hover,.hear:hover{
+  border-color:var(--amber);color:#fff3dc;background:linear-gradient(180deg,rgba(240,169,74,.22),rgba(240,169,74,.08))}
+.mrow button:active,.lcard .cyc:active,.try .reset:active,.addnote:active,.hear:active,.keybtn:active,.mdbtns button:active{transform:translateY(1px)}
+.addnote{border-style:dashed;color:var(--paper2)}
+.mrow button[data-a="keep"]{border-color:rgba(143,191,122,.55);color:var(--ok-ink)}
+.mrow button[data-a="keep"]:hover{border-color:var(--sage);background:rgba(143,191,122,.16)}
+.mrow button[data-a="let"]{color:var(--paper2)}
+button:disabled{opacity:.42;cursor:not-allowed}
+button:disabled:hover{background:inherit}
+
+/* --- form fields (shelf key, melt password, typed MELT, memory correction) --- */
+.field{width:100%;font:inherit;font-size:17px;line-height:1.3;padding:10px 14px;border-radius:8px;color:var(--paper);
+  border:1.5px solid var(--line);background:var(--well);box-shadow:inset 0 2px 7px rgba(0,0,0,.55);transition:border-color .2s,box-shadow .2s}
+.field::placeholder{color:rgba(205,187,152,.55);font-style:italic}
+.field:focus{outline:none;border-color:var(--amber);box-shadow:inset 0 2px 7px rgba(0,0,0,.55),0 0 0 3px rgba(240,169,74,.22)}
+.ferr{min-height:1.4em;margin-top:6px;font-size:14px;font-style:italic;color:var(--err)}
+
+/* --- jar shelf --- */
+.bjar{cursor:pointer;border-radius:10px;padding-top:2px}
+.glass{width:clamp(62px,5.2vw,82px);height:auto;aspect-ratio:70/96}
+.bjar .glass{transition:box-shadow .3s,border-color .3s,transform .25s var(--ease-out)}
+.bjar:hover .glass{border-color:rgba(255,235,190,.7)}
+.bjar[aria-pressed=true] .ct{color:var(--amber)}
+.bjar:focus-visible{outline-offset:2px}
+.memlist{margin:14px 8px 0;gap:8px}
+.mrow{padding:9px 10px 9px 12px;border-radius:var(--r-md);border-color:var(--line-soft);font-size:16px;line-height:1.3;transition:border-color .2s,background .2s}
+.mrow:hover{border-color:rgba(201,163,91,.34)}
+.mrow .tx{display:flex;flex-direction:column;gap:3px}
+.mrow .st{font-size:11px;letter-spacing:.08em;opacity:.9}
+.mrow .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.mrow.editing{flex-wrap:wrap;border-color:var(--amber)}
+.mrow .fix{flex:1 1 100%;display:grid;gap:8px}
+.mrow .fix textarea{resize:vertical;min-height:2.8em;font-size:16px}
+.mrow .fix .acts{justify-content:flex-end}
+.memempty{padding:14px 12px;font-style:italic;color:var(--paper2);opacity:.85}
+.legend{margin:10px 8px 2px;padding-top:10px;border-top:1px dashed var(--line-soft);display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;font-style:italic;color:var(--paper2)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend .bead{width:12px;height:12px}
+.gate{gap:14px;background:radial-gradient(ellipse at 50% 45%,rgba(40,24,12,.86),rgba(16,9,5,.95));backdrop-filter:blur(5px)}
+.gate svg{filter:drop-shadow(0 0 10px rgba(240,169,74,.35))}
+.gate p{font-size:17px;line-height:1.4}
+.gate form{display:grid;gap:10px;width:min(300px,82%)}
+.gate .ferr{margin:0;text-align:center}
+.keybtn{min-height:42px;font-size:17px;letter-spacing:.02em;color:#2a1a0b;border-color:#e2c27e;
+  background:linear-gradient(180deg,#e9cd8c,#b98d45 55%,#9a733a);box-shadow:inset 0 1px 0 rgba(255,245,210,.6),0 2px 6px rgba(0,0,0,.5);transition:filter .2s,transform .12s}
+.keybtn:hover{background:linear-gradient(180deg,#f3d99b,#c59a50 55%,#a57c3f);color:#1c1108;filter:brightness(1.05)}
+.gate .mono{opacity:.75}
+
+/* --- lanterns --- */
+.master{padding:8px 12px;border:1px solid var(--line-soft);font-size:16px}
+.sw{cursor:pointer;transition:background .25s,border-color .25s}
+.sw[aria-checked=true]{border-color:var(--amber)}
+.lwin{padding:0 32px}
+.lnav{width:28px;height:52px;border-radius:8px;font-size:22px;transition:background .2s,color .2s}
+.lnav.prev{left:0}.lnav.next{right:0}
+.lmeta{flex-wrap:wrap;gap:8px}
+.hint{margin:0;font-size:13.5px;font-style:italic;line-height:1.4;color:var(--paper2);opacity:.9;padding:0 4px}
+.lcard .t{font-size:15px}
+.note{transition:transform .25s var(--ease-out),box-shadow .25s}
+.note:hover{box-shadow:3px 6px 12px rgba(0,0,0,.6)}
+.note .x{width:24px;height:24px;top:0;right:0;border-radius:50%;line-height:1}
+.note .x:hover{background:rgba(58,42,18,.15)}
+
+/* --- voice + privacy plate --- */
+#voiceState{font-family:var(--serif);font-style:italic;font-size:14px;letter-spacing:0;opacity:.85}
+.vchips button{transition:background .2s,border-color .2s}
+.vchips button:hover{border-color:var(--amber)}
+.plate{gap:10px}
+.plate .lock{display:block;width:60px;height:60px;margin-top:auto;filter:drop-shadow(0 0 14px rgba(240,169,74,.28))}
+.plate .big{font-size:23px;text-wrap:balance}
+.plate .row{padding:7px 4px 0;font-family:var(--serif);font-size:14px;color:var(--paper2)}
+.plate .row span:last-child{font-family:var(--mono);color:var(--paper)}
+.plate .melt{margin-top:auto;min-height:32px;padding:7px 14px;font-size:12px;border-color:var(--danger);transition:background .2s,color .2s}
+.plate .melt:hover{background:rgba(197,106,67,.3);color:#fff}
+@media (max-height:820px){.plate .lock{display:none}.plate .big{margin-top:auto}}
+
+/* --- bench --- */
+.vial:focus-visible,.cog:focus-visible{outline-offset:6px;border-radius:10px}
+.vial .tag,.cog .tag{font-size:15px}
+.try .q{font-size:12px}
+.try .a{border-radius:var(--r-md);font-size:16px;line-height:1.45}
+
+/* --- front of house --- */
+.bottom{opacity:.85}
+.status{font-size:11.5px;letter-spacing:.14em}
+#cap{letter-spacing:.005em}
+#cap.idle{opacity:.6}
+.pull{width:auto;min-width:max(124px,calc(var(--orbw)*.68/3));padding:0 18px;height:34px;gap:8px;font-size:14.5px;letter-spacing:.06em;color:var(--paper);
+  background:linear-gradient(180deg,#17100a,#050302);border-color:rgba(201,163,91,.45);
+  box-shadow:inset 0 1px 0 rgba(255,225,170,.08),0 -6px 18px rgba(0,0,0,.35)}
+.pull::before{content:"";position:absolute;top:4px;left:50%;width:22px;height:2px;margin-left:-11px;border-radius:2px;background:rgba(201,163,91,.35)}
+.pull::after{content:"";width:6px;height:6px;margin-top:3px;border:solid currentColor;border-width:1.5px 0 0 1.5px;transform:rotate(45deg);opacity:.75;transition:transform .3s var(--ease-out)}
+#tabMain[aria-expanded=true]::after{transform:rotate(225deg);margin-top:-3px}
+#tabMore[data-full=true]::after{transform:rotate(225deg);margin-top:-3px}
+.pull:hover{color:#fff3dc;border-color:rgba(226,194,126,.75)}
+.mic-chip{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;pointer-events:none;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;line-height:1.2;
+  padding:6px 13px 6px 11px;border-radius:999px;color:var(--paper2);background:rgba(10,6,4,.68);border:1px solid rgba(205,187,152,.24);
+  box-shadow:0 4px 16px rgba(0,0,0,.4);backdrop-filter:blur(6px)}
+.mic-chip::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid currentColor;opacity:.75}
+.mic-chip[data-live=true]{color:#cfeed3}
+.mic-chip[data-live=true]::before{background:var(--sage);border-color:var(--sage);opacity:1;box-shadow:0 0 8px var(--sage)}
+.mic-chip[data-state=blocked],.mic-chip[data-state=unavailable]{color:#e9b597}
+
+/* --- melt dialog --- */
+.dlg{backdrop-filter:blur(4px)}
+.dlgcard{border-color:#9a7a42;background:var(--grain),linear-gradient(180deg,#4a321b,#24150a);background-size:300px 300px,100% 100%;
+  box-shadow:inset 0 0 0 1px rgba(255,225,170,.06),inset 0 0 30px rgba(0,0,0,.5),0 24px 70px #000}
+.dlg:not([hidden]) .dlgcard{animation:dlgin .32s var(--ease-out)}
+@keyframes dlgin{from{opacity:0;transform:translateY(10px) scale(.98)}}
+.dlgcard h3{display:flex;align-items:center;gap:10px;color:var(--brass-hi)}
+.dlgcard label.mono{display:block;margin:4px 0 6px}
+.mdbtns{margin-top:4px}
+.mdbtns button{min-height:42px;transition:background .2s,color .2s,border-color .2s,transform .12s}
+.mdbtns .primary{color:#2a1a0b;border-color:#e2c27e;background:linear-gradient(180deg,#e9cd8c,#b98d45 55%,#9a733a)}
+.mdbtns .primary:hover{background:linear-gradient(180deg,#f3d99b,#c59a50 55%,#a57c3f);color:#1c1108}
+.mdbtns .good:hover{background:rgba(143,191,122,.25);color:#fff}
+.mdbtns .hold{border-color:var(--danger);color:var(--danger-ink)}
+.mdbtns .hold:hover{background:rgba(197,106,67,.2);color:#fff}
+.mdbtns button:disabled:hover{background:rgba(0,0,0,.35);color:var(--paper)}
+
+/* --- prototype tools (dev only) --- */
+.tools button{transition:border-color .2s}
+
+/* --- narrow screens --- */
+@media (max-width:820px){
+  #back{padding:68px 14px 24px}
+  .station{padding:12px 12px 14px}
+  .station h2,.station h3{padding:0 12px 0 14px;font-size:20px}
+  .jars{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 6px;padding:0 4px}
+  .jars::after{display:none}
+  .bjar{max-width:none;background:linear-gradient(#6b4826,#3a2412) 0 calc(var(--gb,94px)) / 100% 7px no-repeat}
+  .bjar .glass{width:68px}
+  .bjar{--gb:93px}
+  .mrow{flex-wrap:wrap}
+  .mrow .tx{flex:1 1 calc(100% - 30px)}
+  .mrow .acts{flex:1 1 100%}
+  .lwin{padding:0 26px}
+  .lnav{width:26px}
+  .cogs{min-height:250px}
+  .gauge{top:auto;bottom:4%;right:3%;width:74px}
+  .cog .tag{font-size:14px}
+  #cPace{left:56%!important}
+  .cogcap{display:none}
+  .legend{gap:6px 14px}
+  .plate .lock{display:block}
+}
+
+/* mic chip steps aside when the curtain is up, so it never sits on the curtain tabs */
+body:has(#front.open) .mic-chip{left:auto;right:18px;transform:none;top:16px}
+.lport{height:clamp(184px,23vh,244px)}
+.lcard .lamp.big{width:60px;height:82px}
+.gate{top:46px;border-radius:0 0 10px 10px}
+@media (max-width:820px){
+  body:has(#front.open) .mic-chip{top:auto;bottom:14px;right:auto;left:50%;transform:translateX(-50%)}
+  #back{padding-bottom:64px}
+  .col{flex-direction:column}
+  .vial .tube{min-height:150px}
+  .gate{top:64px}
+}
+@media (prefers-reduced-motion:reduce){
+  .mote,.note.fresh,.pull.glint,.fjar.pulse .glass,.try .a.pulse{animation:none}
+  .dlg:not([hidden]) .dlgcard{animation:none}
+  .bjar .glass,.pull::after,.note{transition:none}
+}
 </style>
 </head>
 <body>
@@ -390,6 +588,7 @@ button{font:inherit;color:inherit;cursor:pointer}
         <h2>The Jar Shelf <small>what I'm keeping, and how sure I am</small></h2>
         <div class="jars" id="bjars"></div>
         <div class="memlist" id="memlist" aria-live="polite"></div>
+        <div class="legend" aria-hidden="true" style="--h:38"><span><i class="bead candidate"></i>just noticed</span><span><i class="bead reinforced"></i>seen more than once</span><span><i class="bead confirmed"></i>she confirmed it</span></div>
         <div class="gate" id="gate">
           <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="16" cy="23" r="11" fill="none" stroke="#c9a35b" stroke-width="4"/><path d="M26 23h18M38 23v8M32 23v6" stroke="#c9a35b" stroke-width="4" stroke-linecap="round"/></svg>
           <p>The shelf holds what she has told me. Turn the key to look inside.</p>
@@ -407,7 +606,7 @@ button{font:inherit;color:inherit;cursor:pointer}
             <button class="lnav next" id="lnext" aria-label="More lanterns">›</button>
           </div>
           <div class="lmeta"><span class="mono" id="lcount"></span><button class="addnote" id="addLan" style="margin:0">+ hang a lantern</button></div>
-          <p class="mono" style="margin:0">A brighter flame means I have seen it more often. Snuff one out and I stop looking.</p>
+          <p class="hint">A brighter flame means I have seen it more often. Snuff one out and I stop looking.</p>
           <div class="notes" id="notes" aria-label="Pinned notes"></div>
           <button class="addnote" id="addNote">+ pin a note</button>
         </div>
@@ -500,7 +699,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     </div>
 
     <div id="rail" role="group" aria-label="Curtain">
-      <button class="pull" id="tabMain" aria-expanded="false" aria-controls="back">Backstage ▲</button>
+      <button class="pull" id="tabMain" aria-expanded="false" aria-controls="back">Backstage</button>
       <button class="pull more" id="tabMore" hidden>Whole workshop</button>
       <div class="fringe"></div>
     </div>
@@ -556,7 +755,7 @@ var mem=[
   {id:6,cat:'habits',text:'',st:'confirmed'},
   {id:7,cat:'threads',text:'',st:'candidate'},
   {id:8,cat:'threads',text:'',st:'candidate'}];
-var sel='patterns', unlocked=false;
+var sel='patterns', unlocked=false, editing=null;
 var catOf=function(id){return CATS.filter(function(c){return c.id===id})[0]};
 var fill=function(id){return clamp(mem.filter(function(m){return m.cat===id}).length/6,0,1)};
 
@@ -571,22 +770,29 @@ function renderBack(){
       items.map(function(m){return '<i class="bead '+m.st+'"></i>'}).join('')+'</div><div class="nm">'+c.name+'</div><div class="ct">'+items.length+' kept</div></button>';}).join('');
   var list=mem.filter(function(m){return m.cat===sel}), c=catOf(sel);
   $('#memlist').innerHTML=list.length?list.map(function(m){
-    return '<div class="mrow" style="--h:'+c.h+'"><i class="bead '+esc(m.st)+'"></i><div class="tx">'+esc(m.text||'')+'<div class="st">'+esc(({candidate:'Just noticed · not sure yet',reinforced:'Seen more than once',confirmed:'She confirmed this',corrected:'Corrected by her',retired:'Retired'}[m.st]||m.st))+'</div></div>'+
+    if(String(m.id)===String(editing))return '<div class="mrow editing" style="--h:'+c.h+'"><i class="bead '+esc(m.st)+'"></i><form class="fix" data-id="'+esc(m.id)+'"><label class="sr" for="fixIn">Correct this memory in her own words</label><textarea class="field" id="fixIn" rows="2">'+esc(m.text||'')+'</textarea><div class="acts"><button type="button" data-a="cancel" data-id="'+esc(m.id)+'">Never mind</button><button type="submit" data-a="save" data-id="'+esc(m.id)+'">Save correction</button></div></form></div>';
+    return '<div class="mrow" style="--h:'+c.h+'"><i class="bead '+esc(m.st)+'"></i><div class="tx"><span>'+esc(m.text||'')+'</span><span class="st">'+esc(({candidate:'Just noticed · not sure yet',reinforced:'Seen more than once',confirmed:'She confirmed this',corrected:'Corrected by her',retired:'Retired'}[m.st]||m.st))+'</span></div><div class="acts">'+
       (m.st!=='confirmed'?'<button data-a="keep" data-id="'+m.id+'">That’s right</button>':'')+
       '<button data-a="correct" data-id="'+m.id+'">Correct</button>'+
-      '<button data-a="let" data-id="'+m.id+'">Let go</button></div>';}).join(''):'<div class="mono" style="padding:10px">Nothing in this jar yet.</div>';
+      '<button data-a="let" data-id="'+m.id+'">Let go</button></div></div>';}).join(''):'<div class="memempty">Nothing in this jar yet.</div>';
   $('#pCount').textContent=mem.length;
 }
 renderFront();renderBack();
 $('#bjars').addEventListener('click',function(e){var b=e.target.closest('.bjar');if(!b)return;sel=b.dataset.cat;renderBack()});
 $('#memlist').addEventListener('click',function(e){
-  var b=e.target.closest('button');if(!b)return;var id=+b.dataset.id,m=mem.filter(function(x){return x.id===id})[0];if(!m)return;
-  if(b.dataset.a==='correct'){var wording=window.prompt('Correct this memory in your own words:',m.text);if(wording&&wording.trim()&&window.hearthBackend)window.hearthBackend.correctMemory(id,wording.trim());return}
+  var b=e.target.closest('button');if(!b||b.dataset.a==='save')return;var id=b.dataset.id,m=mem.filter(function(x){return String(x.id)===String(id)})[0];if(!m)return;id=m.id;
+  if(b.dataset.a==='correct'){editing=id;renderBack();var f=$('#fixIn');if(f){f.focus();f.select()}return}
+  if(b.dataset.a==='cancel'){editing=null;renderBack();var back=$('#memlist button[data-a="correct"][data-id="'+id+'"]');if(back)back.focus();return}
   if(window.hearthBackend){window.hearthBackend.memoryAction(id,b.dataset.a);return}
   if(b.dataset.a==='keep'){m.st=m.st==='candidate'?'reinforced':'confirmed'}
   else{mem=mem.filter(function(x){return x.id!==id})}
   renderBack();renderFront();
 });
+$('#memlist').addEventListener('submit',function(e){
+  var f=e.target.closest('.fix');if(!f)return;e.preventDefault();var wording=$('#fixIn').value.trim(),id=f.dataset.id,m=mem.filter(function(x){return String(x.id)===String(id)})[0];
+  editing=null;if(m&&wording&&wording!==m.text&&window.hearthBackend)window.hearthBackend.correctMemory(m.id,wording);renderBack();
+});
+$('#memlist').addEventListener('keydown',function(e){if(e.key==='Escape'&&editing!=null){e.stopPropagation();var c=$('#memlist button[data-a="cancel"]');if(c)c.click()}else if(e.key==='Enter'&&!e.shiftKey&&e.target.id==='fixIn'){e.preventDefault();e.target.form.requestSubmit()}});
 $('#unlock').addEventListener('click',function(){if(window.hearthBackend)window.hearthBackend.openShelfUnlock();});
 /* ---- melting: scheduled, not instant ---- */
 var MELT_MS=2*24*3600*1000, meltAt=0, meltDone=false;
@@ -619,12 +825,12 @@ function openMelt(){
   else if(meltAt){T.textContent='Melting down';B.innerHTML='<p class="big">'+left()+' to go</p><p>Until then, nothing has changed. She can still talk with me, and you can change your mind with one tap.</p><p>If you still don’t want to keep what we’ve talked about, every jar, lantern, note and synthetic conversation will melt away.</p>'+daisy;
     X.appendChild(btn('Keep everything after all','good',function(){if(window.hearthBackend)window.hearthBackend.cancelMelt().then(function(){meltAt=0;meltLabel();closeMelt()}).catch(function(error){if(error.status===409){meltAt=0;meltDone=true;openMelt()}})}));X.appendChild(btn('Close','',closeMelt));}
   else if(!pwOK){T.innerHTML=LOCK.replace('width="12" height="13"','width="20" height="22"')+' Enter her password';
-    B.innerHTML='<p>Starting a melt needs her password, so nobody else can set it off.</p><form id="pwForm" autocomplete="off"><input id="pwIn" type="password" aria-label="Password" placeholder="Password" style="width:100%;font:inherit;font-size:18px;padding:10px 14px;border-radius:8px;border:1.5px solid var(--brass2);background:rgba(0,0,0,.4);color:var(--paper)"><div id="pwErr" class="sm" style="min-height:1.4em;color:#f0a58a;margin-top:6px"></div></form><p class="sm">Re-enter her local password. It is never stored in the browser.</p>';
-    X.appendChild(btn('Never mind','',closeMelt));X.appendChild(btn('Unlock','',function(){$('#pwForm').requestSubmit()}));
+    B.innerHTML='<p>Starting a melt needs her password, so nobody else can set it off.</p><form id="pwForm" autocomplete="off"><input id="pwIn" class="field" type="password" aria-label="Password" placeholder="Password" aria-describedby="pwErr"><div id="pwErr" class="ferr" role="alert"></div></form><p class="sm">Re-enter her local password. It is never stored in the browser.</p>';
+    X.appendChild(btn('Never mind','',closeMelt));X.appendChild(btn('Unlock','primary',function(){$('#pwForm').requestSubmit()}));
     $('#pwForm').addEventListener('submit',function(e){e.preventDefault();var v=$('#pwIn').value;
       window.hearthBackend.reauthenticate(v,'melt').then(function(){pwOK=true;openMelt()}).catch(function(error){$('#pwErr').textContent=error.status===429?'Too many tries. Wait a few minutes.':'That isn’t it. Try again.';$('#pwIn').value='';if(!RM){var c=$('.dlgcard');c.animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'translateX(0)'}],{duration:260})}})});
     $('#pwIn').focus();return;}
-  else{T.textContent='Melt everything down?';B.innerHTML='<p>This won’t happen right away. For two days nothing changes, and you can change your mind with one tap.</p><p>If in two days you don’t wish to keep what we’ve talked about, the workshop will melt down every jar, lantern, note and synthetic conversation into a fresh companion.</p>'+daisy+'<label class="mono" for="meltWord">Keyboard alternative: type MELT</label><input id="meltWord" autocomplete="off" aria-label="Type MELT to schedule" style="font:inherit;padding:8px 10px;border-radius:6px;border:1px solid var(--brass2);background:#160d08;color:var(--paper)">';
+  else{T.textContent='Melt everything down?';B.innerHTML='<p>This won’t happen right away. For two days nothing changes, and you can change your mind with one tap.</p><p>If in two days you don’t wish to keep what we’ve talked about, the workshop will melt down every jar, lantern, note and synthetic conversation into a fresh companion.</p>'+daisy+'<label class="mono" for="meltWord">Keyboard alternative: type MELT</label><input id="meltWord" class="field" autocomplete="off" aria-label="Type MELT to schedule" placeholder="MELT">';
     X.appendChild(btn('Never mind','',closeMelt));
     var alt=btn('Schedule typed melt','');alt.disabled=true;alt.addEventListener('click',commitMelt);$('#meltWord').addEventListener('input',function(){alt.disabled=this.value.trim()!=='MELT'});X.appendChild(alt);
     var h=btn('Hold to start the melt','hold');h.addEventListener('pointerdown',function(e){h.setPointerCapture(e.pointerId);startHold()});h.addEventListener('pointerup',cancelHold);h.addEventListener('pointercancel',cancelHold);
@@ -977,7 +1183,8 @@ function drawOrb(dt){
 var front=$('#front'), fcEl=$('#fc'), back=$('#back'), rail=$('#rail');
 var LIP=58, pos=0, anim=0, H=innerHeight, curtainWasOpen=false, lastMicPauseSent=false, lastFull=false;
 function maxOpen(){return innerHeight-LIP}
-function detents(){var m=maxOpen();return NARROW.matches?[0,m]:[0,Math.round(innerHeight*.34),m]}
+function benchDetent(){var b=$('.bench'),top=b?b.getBoundingClientRect().top:0;return top>0?clamp(Math.round(innerHeight-top+8),Math.round(innerHeight*.3),Math.round(innerHeight*.45)):Math.round(innerHeight*.34)}
+function detents(){var m=maxOpen();return NARROW.matches?[0,m]:[0,benchDetent(),m]}
 function firstBackstageControl(){
   return Array.from(back.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')).find(function(el){return !el.disabled&&!el.hidden&&el.offsetParent!==null})||back;
 }
@@ -996,10 +1203,10 @@ function apply(){
     else if(!full&&back.contains(document.activeElement))setTimeout(function(){$('#tabMain').focus()},0);
   }
   wrap.classList.toggle('dim',full);
-  $('#tabMain').textContent=pos<2?'Backstage ▲':'Close the curtain ▼';
+  $('#tabMain').textContent=pos<2?'Backstage':'Close the curtain';
   $('#tabMain').setAttribute('aria-expanded',pos>=2);
   var more=$('#tabMore');more.hidden=pos<2||NARROW.matches;
-  more.textContent=full?'Back to the bench':'Whole workshop ▲';
+  more.textContent=full?'Back to the bench':'Whole workshop';more.dataset.full=String(full);
   $('#curtainShade').style.opacity=(RM?0:0);
   setStatus();
 }
@@ -1293,7 +1500,7 @@ async function loadWorkshop(){
 }
 function restoreGate(){
   var gate=document.querySelector('#gate');gate.hidden=false;
-  gate.innerHTML='<svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="16" cy="23" r="11" fill="none" stroke="#c9a35b" stroke-width="4"/><path d="M26 23h18M38 23v8M32 23v6" stroke="#c9a35b" stroke-width="4" stroke-linecap="round"/></svg><p>The shelf holds what she has told me. Turn the key to look inside.</p><form id="shelfLogin" autocomplete="off" style="display:grid;gap:8px;width:min(280px,80%)"><input id="shelfPassword" type="password" autocomplete="current-password" aria-label="Local password" placeholder="Local password" style="font:inherit;padding:9px 12px;border-radius:7px;border:1.5px solid var(--brass2);background:rgba(0,0,0,.45);color:var(--paper)"><button class="keybtn" type="submit">Turn the key</button><span id="shelfError" class="mono" aria-live="polite"></span></form><span class="mono">Argon2id verification · server session · 10 minute shelf unlock</span>';
+  gate.innerHTML='<svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="16" cy="23" r="11" fill="none" stroke="#c9a35b" stroke-width="4"/><path d="M26 23h18M38 23v8M32 23v6" stroke="#c9a35b" stroke-width="4" stroke-linecap="round"/></svg><p>The shelf holds what she has told me. Turn the key to look inside.</p><form id="shelfLogin" autocomplete="off"><input id="shelfPassword" class="field" type="password" autocomplete="current-password" aria-label="Local password" placeholder="Local password" aria-describedby="shelfError"><button class="keybtn" type="submit">Turn the key</button><span id="shelfError" class="ferr" aria-live="polite"></span></form><span class="mono">Argon2id verification · server session · 10 minute shelf unlock</span>';
   gate.querySelector('#shelfLogin').addEventListener('submit',async function(e){
     e.preventDefault();var input=gate.querySelector('#shelfPassword'),err=gate.querySelector('#shelfError');err.textContent='';
     try{

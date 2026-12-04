@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0-rc1+p011 — one window: Install, Run, Uninstall
+
+- Double-click `Hearth.command` to get a small Hearth window with three big green buttons: Install, Run and Uninstall, plus "Forgot password?".
+- Install no longer needs Homebrew, admin rights or the Terminal. If the Mac's Python is too old, a private Python is set up in the home folder first.
+- You choose your own Hearth password once. It is saved only as a hash, and "Forgot password?" replaces it without touching memories.
+- Uninstall shows exactly what it will delete and asks first. It never touches other apps' models or the Hearth folder itself.
+- New plain-language guide: `START-HERE.md`.
+- Not yet run on a Mac: the window was syntax-checked and the steps were tested on Linux.
+
 ## 1.3.0-rc1+p010 — a polish pass over every surface
 
 - One consistent family of buttons and text fields across the workshop, the shelf key and the melt dialog, with hover, pressed, focus and disabled states.

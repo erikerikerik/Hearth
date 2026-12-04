@@ -1,6 +1,6 @@
 # Hearth V1 readiness chart
 
-- Build: **`1.3.0-rc1+p010`**
+- Build: **`1.3.0-rc1+p011`**
 - Decision: **public source preview; not personal-use ready**
 - Machine boundary: **one Apple-silicon Mac, loopback only**
 

@@ -1,6 +1,6 @@
 # Hearth patch ledger
 
-Current build: **`1.3.0-rc1+p010`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
+Current build: **`1.3.0-rc1+p011`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
 
 The live folder became a local Git repository on 2026-11-06. The recovered P002 state is commit `9e7fbb9b49d6`. Runtime databases, model environments and other private/generated data are ignored. The public remote is `https://github.com/erikerikerik/Hearth`.
 
@@ -15,7 +15,8 @@ The live folder became a local Git repository on 2026-11-06. The recovered P002 
 | P007 `public-screenshots` | Applied | Git tag `v1.3.0-rc1-p007`; source screenshots visually checked after README optimization | Show the real orb and workshop in the public repository without adding multi-megabyte originals |
 | P008 `installer-voice-loop` | In review (branch `p008-installer-voice-loop`) | Linux test results below; tag `v1.3.0-rc1-p008` only after the Mac build and smoke test pass | Make `Hearth.app` carry the whole local voice loop: pinned runtime, consented verified model download, supervised language model |
 | P009 `conversation-tone` | In review (branch `p009-conversation-tone`, on top of P008) | Linux test results below | First real test: she liked the listening and asked for a little more back. Make the default slightly more engaging, connect the tone vials, and let her ask for a listener or a chat for the day |
-| P010 `gui-polish` | In review (branch `polish/gui-pass`) | Linux test results and before/after screenshots below | Visual polish pass over every surface, inline memory correction and narrow-screen repairs, with behaviour and ids unchanged |
+| P010 `gui-polish` | Merged (PR #3) | Linux test results and before/after screenshots below | Visual polish pass over every surface, inline memory correction and narrow-screen repairs, with behaviour and ids unchanged |
+| P011 `one-window-setup` | In review (branch `p011-one-script`) | Install, password and uninstall verified on a Mac mini; window fixes and Run/Stop need a second Mac run | One double-click window with Install, Run and Uninstall for non-technical people, with no Homebrew, admin rights or terminal |
 
 ## P003 repairs
 
@@ -136,3 +137,38 @@ Deviations from the UI handoff, documented:
 - The half-open curtain height is measured from the bench rather than fixed at 34% of the window.
 
 Verification (Linux, synthetic data only): Python 188 tests, 186 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 27 checks passed. Browser acceptance passed in headless Chromium (`HEARTH_BROWSER=default`), including the new inline-correction check; not yet run in Brave on the Mac. Screenshots were taken in headless Chromium on Linux, which lacks the Mac fonts, so final type rendering still needs owner sign-off on the Mac.
+
+## P011 one-window setup
+
+What changed:
+
+- New `Hearth.command` at the top of the folder. Double-clicking it opens a small native window (`installer/gui/hearth-window.js`, AppKit through JavaScript for Automation, so nothing is compiled or signed) with three big green buttons, **Install**, **Run** and **Uninstall**, plus a **Forgot password?** link and **Show details**. The window runs `Hearth.command <step> --gui` and shows its progress.
+- **Install** asks first, then: if the Mac has no Python 3.11+ (macOS ships 3.9), it installs a private Python 3.12 with uv in the home folder, with no admin rights, Homebrew or Xcode tools. It then creates `.venv-ai`, runs `scripts/install_models.sh` and `scripts/install_voice.sh` with that Python first on `PATH`, asks for a password, and offers Brave's download page if Brave is missing.
+- **Run** makes sure a password exists, then runs the existing `scripts/launch_testbed.sh`. In the window, Run becomes a red **Stop**. Closing the window stops Hearth.
+- **Password**: chosen in a hidden-answer dialog and passed to `tools/set_password.py` on stdin. Only the Argon2id hash is stored, in `runtime/testbed/auth.json` (0600). `launch_testbed.sh` uses that saved password and no longer asks for a temporary one when it exists; without it, the launcher behaves as before.
+- **Uninstall** lists exactly what it will delete with sizes, and needs a "Delete everything" dialog (or typing `UNINSTALL` in a terminal). It removes `.venv-ai`, `.venv`, `runtime/` and only the Hugging Face cache folders of the models named in `config/models.json`. It keeps the source folder, Brave, the private Python and any other models. It says that SSD deletion relies on FileVault rather than claiming secure erasure.
+- Setup logs go to `~/Library/Logs/Hearth Setup` (outside `runtime/`, so Uninstall cannot delete the log it is writing). Passwords are never logged.
+- New `START-HERE.md` for non-technical people, including the macOS "Open Anyway" step for a file downloaded from GitHub. README links to it.
+- New `test_setup_script.py` (9 tests): syntax of both scripts, the three buttons, password only on stdin with a verifiable hash at 0600, uninstall confirmation, and uninstall sparing other models and the source.
+
+Deviations, documented:
+
+- The test-bed password minimum for a saved password is 8 characters (the existing `tools/set_password.py` rule used by the installed app). A typed temporary password still needs 12.
+- Network use at install time now also includes the uv installer and a Python build from astral.sh, but only when no Python 3.11+ exists and only after the person agrees. Running Hearth is unchanged: loopback only, offline.
+
+Verification (Linux, synthetic data only): Python 197 tests, 195 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 27 checks passed.
+
+First Mac run (Mac mini, Apple silicon, 2026-12-04, in a separate test copy):
+
+- Passed: `Hearth.command install` (exit 0, existing models reused, voice parts added); password saved as a hash and `status` showed it; uninstall with Cancel deleted nothing, and with `UNINSTALL` removed exactly `.venv-ai`, `.venv`, `runtime/` and Hearth's own model folder while an unrelated model folder survived.
+- Found and fixed afterwards:
+  1. The window crashed on open: JXA could not call `-[NSAttributedString initWithString:attributes:]`. Titles are now built as `NSMutableAttributedString` with one attribute added at a time.
+  2. Centred text came out right-aligned: `NSTextAlignmentCenter` is 1 on Apple silicon, not 2.
+  3. The status line never appeared: a bridged `NSString`'s `.length` is not a JS number. The check now unwraps the string.
+  4. Any Hearth answering on port 4173 (for example an older copy still running) counted as "running", so Run opened the wrong one and Uninstall refused. Only a server started from this folder's `run_dev.py` now counts; another copy makes Run say so and close that one first.
+  5. Found by reading while fixing 4: `run_dev.py` refused to start unless a password was in the environment, so Run with only the saved password would have failed. It now accepts the saved hash through `configured_password_hash()`.
+- Four new tests cover these (13 in `test_setup_script.py`). Linux: Python 201 tests, 1 skipped, only the macOS-only launcher check fails (unchanged); JavaScript 27 passed.
+
+Not verified yet: fixes 1 to 3 were checked on the Mac in a scratch copy, but this exact code and the real Run → Stop path still need a second Mac run. The uv download path was not exercised (that Mac already had Python 3.12). Gatekeeper wording depends on the macOS version.
+
+Known trade-off: models live in the shared Hugging Face cache, so uninstalling from one Hearth folder also removes the models another Hearth folder on the same Mac uses. That folder would download them again on its next Install.

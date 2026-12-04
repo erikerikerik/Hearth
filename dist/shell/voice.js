@@ -78,12 +78,9 @@ export class VoiceLoop {
     el.id = "micIndicator";
     el.setAttribute("role", "status");
     el.setAttribute("aria-live", "polite");
-    Object.assign(el.style, {
-      position: "fixed", top: "10px", left: "50%", transform: "translateX(-50%)", zIndex: "9999",
-      font: "12px/1.2 system-ui, sans-serif", padding: "5px 11px", borderRadius: "999px",
-      background: "rgba(0,0,0,.62)", color: "#f2f2f2", pointerEvents: "none", whiteSpace: "nowrap",
-      border: "1px solid rgba(255,255,255,.18)",
-    });
+    // The look layer places and styles .mic-chip; only stacking is set here so the chip stays usable without it.
+    el.className = "mic-chip";
+    Object.assign(el.style, { position: "fixed", zIndex: "9999", pointerEvents: "none" });
     this.doc.body.appendChild(el);
     return el;
   }
@@ -95,9 +92,9 @@ export class VoiceLoop {
       unavailable: this.unavailable, needsTap: this.needsTap, needsLogin: this.needsLogin, speaker: this.speaker, starting: this.starting,
     });
     const live = state === "listening" || state === "waiting";
-    this.indicator.textContent = (live ? "● " : "○ ") + INDICATOR_TEXT[state];
+    this.indicator.textContent = INDICATOR_TEXT[state];
     this.indicator.dataset.state = state;
-    this.indicator.style.color = live ? "#bff0c8" : "#f2f2f2";
+    this.indicator.dataset.live = String(live);
     this.doc.documentElement.dataset.micState = state;
   }
 

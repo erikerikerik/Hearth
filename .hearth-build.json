@@ -1,9 +1,9 @@
 {
   "product_version": "1.3.0-rc1",
-  "build_id": "1.3.0-rc1+p009",
-  "patch_level": 9,
+  "build_id": "1.3.0-rc1+p010",
+  "patch_level": 10,
   "personal_use_ready": false,
-  "source_of_truth": "git tag v1.3.0-rc1-p009",
+  "source_of_truth": "git tag v1.3.0-rc1-p010",
   "patches": [
     {
       "id": "P001",
@@ -42,6 +42,10 @@
     {
       "id": "P009",
       "name": "conversation-tone"
+    },
+    {
+      "id": "P010",
+      "name": "gui-polish"
     }
   ]
 }

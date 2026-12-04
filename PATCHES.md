@@ -1,6 +1,6 @@
 # Hearth patch ledger
 
-Current build: **`1.3.0-rc1+p009`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
+Current build: **`1.3.0-rc1+p010`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
 
 The live folder became a local Git repository on 2026-11-06. The recovered P002 state is commit `9e7fbb9b49d6`. Runtime databases, model environments and other private/generated data are ignored. The public remote is `https://github.com/erikerikerik/Hearth`.
 
@@ -15,6 +15,7 @@ The live folder became a local Git repository on 2026-11-06. The recovered P002 
 | P007 `public-screenshots` | Applied | Git tag `v1.3.0-rc1-p007`; source screenshots visually checked after README optimization | Show the real orb and workshop in the public repository without adding multi-megabyte originals |
 | P008 `installer-voice-loop` | In review (branch `p008-installer-voice-loop`) | Linux test results below; tag `v1.3.0-rc1-p008` only after the Mac build and smoke test pass | Make `Hearth.app` carry the whole local voice loop: pinned runtime, consented verified model download, supervised language model |
 | P009 `conversation-tone` | In review (branch `p009-conversation-tone`, on top of P008) | Linux test results below | First real test: she liked the listening and asked for a little more back. Make the default slightly more engaging, connect the tone vials, and let her ask for a listener or a chat for the day |
+| P010 `gui-polish` | In review (branch `polish/gui-pass`) | Linux test results and before/after screenshots below | Visual polish pass over every surface, inline memory correction and narrow-screen repairs, with behaviour and ids unchanged |
 
 ## P003 repairs
 
@@ -112,3 +113,26 @@ Verification (Linux, synthetic data only):
 - **JavaScript:** 27 checks passed.
 - **Not measured:** reply quality and voice-path latency on the target M3 with the real model.
 
+## P010 GUI polish
+
+What changed (all in the look layer, `dist/`):
+
+- Shared control styles: one family of small brass buttons with hover, pressed, focus and disabled states; one `.field` style for every text input (shelf key, melt password, typed MELT, memory correction); primary brass buttons for "Turn the key" and "Unlock".
+- Station titles are engraved small-caps plaques with higher contrast; the Privacy Plate shows its lock again and centres its content; the Jar Shelf gains a bead legend (just noticed, seen more than once, she confirmed it); empty and "voices not installed" states read as sentences instead of code text.
+- Curtain tabs draw their chevron in CSS (so the accessible names are just "Backstage", "Close the curtain", "Whole workshop") and show a grip line. The half-open detent now reveals the whole bench instead of a fixed 34% that cut off the bench headings.
+- The microphone chip is styled by the look layer (`.mic-chip`, `data-live`) and moves to the top-right corner when the curtain is up, so it no longer covers the curtain tabs; on phones it sits at the bottom instead.
+- Memory "Correct" opens an inline editor in the row (Enter saves, Escape cancels and returns focus) instead of the browser's `window.prompt`. It still calls the same `PATCH /api/memories/{id}` with `status: corrected`.
+- Captions no longer double-space words (each word had both a margin and a space).
+- Phones (≤ 820 px): jars sit on a 3 × 2 shelf instead of overflowing, memory actions wrap under the text, Voice and Privacy stack, the gears no longer collide with the gauge, and lantern meta wraps.
+- Melt dialog: gentle entrance, grain texture, clearer primary and danger buttons, error text announced with `role="alert"`.
+- Reduced motion also stops the dust motes, note pinning, tab glint and dialog entrance.
+- `tests/browser_acceptance.mjs` accepts `HEARTH_PLAYWRIGHT` and `HEARTH_BROWSER` so it can run off the build Mac, and now checks the inline correction flow.
+
+Deviations from the UI handoff, documented:
+
+- Body type moves from Georgia to Charter (a macOS system font; Bitstream Charter on Linux, Georgia as fallback). Still system fonts only; nothing is bundled or fetched.
+- Station titles use small caps rather than the handoff's mixed case.
+- The memory correction prompt is now inline (the handoff used a native prompt).
+- The half-open curtain height is measured from the bench rather than fixed at 34% of the window.
+
+Verification (Linux, synthetic data only): Python 188 tests, 186 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 27 checks passed. Browser acceptance passed in headless Chromium (`HEARTH_BROWSER=default`), including the new inline-correction check; not yet run in Brave on the Mac. Screenshots were taken in headless Chromium on Linux, which lacks the Mac fonts, so final type rendering still needs owner sign-off on the Mac.

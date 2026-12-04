@@ -45,6 +45,20 @@ class SetupScriptTextTests(unittest.TestCase):
         launcher = (ROOT / "scripts" / "launch_testbed.sh").read_text()
         self.assertIn('if [ -s "$DATA/auth.json" ]; then', launcher)
 
+    def test_window_avoids_bridge_calls_that_fail_on_the_mac(self):
+        # Found on the Mac mini (P011 test): initWithString:attributes: is not callable from JXA there,
+        # alignment 2 is right-aligned, and a bridged NSString's .length is not a JS number.
+        text = WINDOW.read_text()
+        self.assertNotIn("initWithStringAttributes", text)
+        self.assertIn("alignCenter: 1,", text)
+        self.assertNotIn("stringValue.length", text)
+
+    def test_only_this_folders_hearth_counts_as_running(self):
+        text = SCRIPT.read_text()
+        self.assertIn('grep -qF "$ROOT/run_dev.py"', text)
+        self.assertIn("other_running && die", text)
+        self.assertIn('running && die "Hearth is running.', text)
+
     def test_uninstall_removes_only_hearth_models(self):
         text = SCRIPT.read_text()
         self.assertIn('"models--" + repo.replace("/", "--")', text)
@@ -108,6 +122,31 @@ class SetupScriptBehaviourTests(unittest.TestCase):
         self.assertFalse(self.ours.exists())
         self.assertTrue(self.theirs.exists())
         self.assertTrue((self.home / "Hearth.command").exists())
+
+
+class RunDevPasswordTests(unittest.TestCase):
+    """run_dev.py must start with only the hash Hearth.command saved (no env password)."""
+
+    def run_check(self, data_dir, extra_env=None):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("HEARTH_")}
+        env.update({"HEARTH_DATA_DIR": str(data_dir), **(extra_env or {})})
+        code = "import run_dev, uvicorn; uvicorn.run = lambda *a, **k: print('would start'); run_dev.main()"
+        return subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, text=True,
+                              capture_output=True, timeout=60)
+
+    def test_saved_hash_is_enough_to_start(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            from argon2 import PasswordHasher
+            Path(tmp, "auth.json").write_text(json.dumps({"password_hash": PasswordHasher().hash("synthetic-pass")}))
+            result = self.run_check(tmp, {"HEARTH_DEV_PASSWORD": ""})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("would start", result.stdout)
+
+    def test_no_password_refuses_to_start(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.run_check(tmp)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("No password set", result.stderr)
 
 
 if __name__ == "__main__":

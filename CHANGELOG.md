@@ -7,7 +7,8 @@
 - You choose your own Hearth password once. It is saved only as a hash, and "Forgot password?" replaces it without touching memories.
 - Uninstall shows exactly what it will delete and asks first. It never touches other apps' models or the Hearth folder itself.
 - New plain-language guide: `START-HERE.md`.
-- Not yet run on a Mac: the window was syntax-checked and the steps were tested on Linux.
+- Run starts with just the saved password, and an older copy of Hearth that is still open is no longer mistaken for this one.
+- Tested on a Mac mini: Install, password and Uninstall work. The window's first-run crash and its alignment were fixed after that run; Run and Stop from the window still need a second Mac run.
 
 ## 1.3.0-rc1+p010 — a polish pass over every surface
 

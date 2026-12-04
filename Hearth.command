@@ -75,7 +75,16 @@ find_python() {
 }
 installed() { [ -x "$PYTHON" ] && py_ok "$PYTHON" && "$PYTHON" -c 'import fastapi, uvicorn, argon2, mlx_lm' >/dev/null 2>&1; }
 has_password() { [ -s "$DATA/auth.json" ]; }
-running() { http_ok "$APP_URL/healthz"; }
+# "running" means the Hearth from THIS folder answers. Another copy (an older download, a second folder)
+# can hold the same port; that one is "other_running", so Run, Stop and Uninstall never mix them up.
+hearth_answers() { http_ok "$APP_URL/healthz"; }
+running_here() {
+  local pid
+  pid="$(/usr/sbin/lsof -nP -iTCP:4173 -sTCP:LISTEN -t 2>/dev/null | head -1)"
+  [ -n "$pid" ] && /bin/ps -o command= -p "$pid" 2>/dev/null | grep -qF "$ROOT/run_dev.py"
+}
+running() { hearth_answers && running_here; }
+other_running() { hearth_answers && ! running_here; }
 
 # ---------------------------------------------------------------- python and brave
 ensure_python() {
@@ -148,6 +157,7 @@ do_run() {
   need_mac
   installed || die "Hearth is not installed yet. Please press Install first."
   [ -d "$BRAVE_APP" ] || { ensure_brave; die "Hearth needs the Brave browser. Install Brave, then press Run again."; }
+  other_running && die "Another copy of Hearth is already open, from a different folder. Close that one first (press Stop in its window, or restart the Mac), then press Run again."
   if ! has_password; then set_password || die "Hearth needs a password before it can start."; fi
   step "Starting Hearth. The first start can take a minute…"
   exec /bin/bash "$ROOT/scripts/launch_testbed.sh"
@@ -166,7 +176,9 @@ do_status() {
   if installed; then say "Installed: yes (model size: $(cat "$ROOT/.hearth-profile" 2>/dev/null || echo '?'))"; else say "Installed: no"; fi
   if has_password; then say "Password: set"; else say "Password: not set"; fi
   if [ -d "$BRAVE_APP" ]; then say "Brave: installed"; else say "Brave: missing"; fi
-  if running; then say "Running: yes, at $APP_URL"; else say "Running: no"; fi
+  if running; then say "Running: yes, at $APP_URL"
+  elif other_running; then say "Running: no (another copy of Hearth is using $APP_URL)"
+  else say "Running: no"; fi
 }
 
 # Hugging Face cache folders for exactly the models Hearth uses (never the whole cache).

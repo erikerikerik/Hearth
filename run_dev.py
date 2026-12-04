@@ -5,10 +5,18 @@ import os
 
 import uvicorn
 
+from app.main import configured_password_hash
+
 
 def main():
-    if not os.environ.get("HEARTH_PASSWORD_HASH") and not os.environ.get("HEARTH_DEV_PASSWORD"):
-        raise SystemExit("Set HEARTH_PASSWORD_HASH (recommended) or HEARTH_DEV_PASSWORD for synthetic development.")
+    # Accepts HEARTH_PASSWORD_HASH, the hash Hearth.command saves in <data dir>/auth.json, or HEARTH_DEV_PASSWORD.
+    try:
+        configured_password_hash()
+    except RuntimeError:
+        raise SystemExit(
+            "No password set. Run Hearth.command and choose a password, or set HEARTH_PASSWORD_HASH "
+            "(HEARTH_DEV_PASSWORD only for synthetic development)."
+        )
     port = int(os.environ.get("HEARTH_PORT", "4173"))
     uvicorn.run("app.main:create_app", host="127.0.0.1", port=port, factory=True, log_level="info")
 

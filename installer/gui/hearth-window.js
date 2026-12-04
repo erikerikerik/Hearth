@@ -11,7 +11,7 @@ function run(argv) {
   const app = $.NSApplication.sharedApplication;
   app.setActivationPolicy(0); // regular app: Dock icon and a front window
   // AppKit numbers, spelled out so the window does not depend on which constants the bridge exposes.
-  const K = { titled: 1, closable: 2, miniaturizable: 4, buffered: 2, boxCustom: 4, alignCenter: 2, wrap: 0,
+  const K = { titled: 1, closable: 2, miniaturizable: 4, buffered: 2, boxCustom: 4, alignCenter: 1, wrap: 0,
     font: "NSFont", colour: "NSColor", underline: "NSUnderline" };
 
   // ---------- colours and type ----------
@@ -24,6 +24,15 @@ function run(argv) {
     const f = $.NSFont.fontWithNameSize(bold ? "Charter-Bold" : "Charter-Roman", size);
     return f.isNil() ? $.NSFont.systemFontOfSizeWeight(size, bold ? 0.4 : 0) : f;
   };
+
+  // Styled text. The JXA bridge on current macOS can't call -[NSAttributedString initWithString:attributes:]
+  // (tested on the Mac mini), so build a mutable string and add each attribute.
+  function styled(text, pairs) {
+    const m = $.NSMutableAttributedString.alloc.initWithString(text);
+    const range = $.NSMakeRange(0, text.length); // JS length counts UTF-16 units, like NSString
+    pairs.forEach((p) => m.addAttributeValueRange(p[0], p[1], range));
+    return m;
+  }
 
   // ---------- state ----------
   let task = null, taskKind = "", logPath = "", busy = false, hearthUp = false;
@@ -95,10 +104,7 @@ function run(argv) {
     b.bordered = false; b.target = handler; b.action = action;
     view.addSubview(b);
     const set = (text, colour, enabled) => {
-      const attrs = $.NSDictionary.dictionaryWithObjectsForKeys(
-        $([serif(22, true), enabled ? $.NSColor.whiteColor : rgb(255, 255, 255, 0.55)]),
-        $([K.font, K.colour]));
-      b.attributedTitle = $.NSAttributedString.alloc.initWithStringAttributes(text, attrs);
+      b.attributedTitle = styled(text, [[K.font, serif(22, true)], [K.colour, enabled ? $.NSColor.whiteColor : rgb(255, 255, 255, 0.55)]]);
       box.fillColor = enabled ? colour : C.grey;
       b.enabled = enabled;
     };
@@ -108,10 +114,7 @@ function run(argv) {
   function linkButton(title, x, y, w, action) {
     const b = $.NSButton.alloc.initWithFrame($.NSMakeRect(x, y, w, 22));
     b.bordered = false; b.target = handler; b.action = action;
-    const attrs = $.NSDictionary.dictionaryWithObjectsForKeys(
-      $([serif(14, false), C.dim, 1]),
-      $([K.font, K.colour, K.underline]));
-    b.attributedTitle = $.NSAttributedString.alloc.initWithStringAttributes(title, attrs);
+    b.attributedTitle = styled(title, [[K.font, serif(14, false)], [K.colour, C.dim], [K.underline, $.NSNumber.numberWithInt(1)]]);
     view.addSubview(b);
     return b;
   }
@@ -190,7 +193,7 @@ function run(argv) {
     bRun.set("Run", C.green, s.installed || s.running);
     bUninstall.set("Uninstall", C.green, !s.running);
     forgot.hidden = !s.installed;
-    if (!headline.stringValue.length) {
+    if (!ObjC.unwrap(headline.stringValue)) { // unwrap: the bridged NSString's length is not a JS number
       headline.stringValue = s.running ? "Hearth is already running." : s.installed ? "Hearth is ready. Press Run." : "Press Install to set Hearth up.";
     }
   }

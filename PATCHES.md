@@ -1,6 +1,6 @@
 # Hearth patch ledger
 
-Current build: **`1.3.0-rc1+p011`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
+Current build: **`1.3.0-rc1+p012`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
 
 The live folder became a local Git repository on 2026-11-06. The recovered P002 state is commit `9e7fbb9b49d6`. Runtime databases, model environments and other private/generated data are ignored. The public remote is `https://github.com/erikerikerik/Hearth`.
 
@@ -17,6 +17,7 @@ The live folder became a local Git repository on 2026-11-06. The recovered P002 
 | P009 `conversation-tone` | In review (branch `p009-conversation-tone`, on top of P008) | Linux test results below | First real test: she liked the listening and asked for a little more back. Make the default slightly more engaging, connect the tone vials, and let her ask for a listener or a chat for the day |
 | P010 `gui-polish` | Merged (PR #3) | Linux test results and before/after screenshots below | Visual polish pass over every surface, inline memory correction and narrow-screen repairs, with behaviour and ids unchanged |
 | P011 `one-window-setup` | In review (branch `p011-one-script`) | Install, password and uninstall verified on a Mac mini; window fixes and Run/Stop need a second Mac run | One double-click window with Install, Run and Uninstall for non-technical people, with no Homebrew, admin rights or terminal |
+| P012 `visual-craft` | In review (branch `p012-visual-craft`, on top of P011) | Linux test results below | Clear the haze over the workshop, stop panels cutting off their contents, one type family, larger paged captions, plainer wording and a confirm step before a memory is let go |
 
 ## P003 repairs
 
@@ -172,3 +173,24 @@ First Mac run (Mac mini, Apple silicon, 2026-12-04, in a separate test copy):
 Not verified yet: fixes 1 to 3 were checked on the Mac in a scratch copy, but this exact code and the real Run → Stop path still need a second Mac run. The uv download path was not exercised (that Mac already had Python 3.12). Gatekeeper wording depends on the macOS version.
 
 Known trade-off: models live in the shared Hugging Face cache, so uninstalling from one Hearth folder also removes the models another Hearth folder on the same Mac uses. That folder would download them again on its next Install.
+
+## P012 visual craft
+
+A second look at every surface, using six design guides the owner supplied (Refactoring UI, web typography, UX heuristics, microinteractions, The Design of Everyday Things, Apple's guidelines). The guides are not part of the repository.
+
+What changed (all in `dist/index.html`):
+
+- **Haze removed.** The room's grain, stains and vignette were painted on top of the stations, and in the half-open curtain on top of the orb, with visible tile seams. They now sit behind the stations. The scratches, stains and drips are gone, and stations are no longer rotated by a fraction of a degree, which blurred their text.
+- **Nothing is cut off.** The top row has a minimum height and the workshop scrolls when the window is shorter. Before, notes, the "pin a note" button, lantern controls and the melt button could be clipped. The half-open curtain always lines up with the bench. Windows between 821 and 1100 px wide now show the Privacy Plate (and its melt button) and the Try it station, which used to be hidden there.
+- **Type.** One serif family instead of serif plus typewriter text, no text below 13 px, three text colours, all at least 4.5:1 against the lightest part of a station.
+- **Captions** are larger and turn like subtitle pages at a sentence or clause, instead of a sliding 13-word window that opened mid-sentence. Only new words fade in; before, every word faded in again on every update.
+- **Controls.** Vials show a grip and brighten on hover; gears brighten on hover; both say how to use them. "Pin a note" is a blank slip beside the notes. Note remove buttons are always visible, so touch screens can reach them. The selected jar's name heads its list.
+- **Letting a memory go asks first**, in the row, with focus on "Keep it". It still calls the same `DELETE /api/memories/{id}`.
+- **Melt dialog** rests focus on "Never mind" instead of the hold button, and the typed alternative sits beside its field.
+- **Wording.** "Argon2id verification · server session" became "Stays open for ten minutes, or until the curtain closes"; "Local TTS voices are not installed" became "No voices are installed on this Mac yet"; "475 ms breathing room" became "0.5 s pauses".
+
+Deviations from the UI handoff, documented: stations sit straight and unstained; monospace text is gone; captions page by sentence; the workshop can scroll on desktop; letting a memory go takes two presses.
+
+`tests/browser_acceptance.mjs` now uses a throwaway data folder, and also checks the let-go step, that no station clips its contents, and caption paging.
+
+Verification (Linux, synthetic data only): Python 201 tests, 199 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 27 checks passed. Browser acceptance and all 18 synthetic voice checks passed in headless Chromium. Screens were compared at 1440 x 900, 1280 x 720, 960 x 800 and 390 x 844 using Bitstream Charter. Not yet run in Brave or seen on the Mac; owner visual sign-off is still open.

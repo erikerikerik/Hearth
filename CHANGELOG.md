@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0-rc1+p012 — a clearer workshop
+
+- The brown haze over the workshop and the half-open orb is gone, so text, glass and brass are crisp.
+- Nothing is cut off on shorter or narrower windows any more; the workshop scrolls when it needs to.
+- Captions inside the orb are larger and turn page at a sentence instead of starting halfway through one.
+- One typeface throughout, larger small print, and plainer wording in place of technical terms.
+- Vials and gears show that they can be dragged. Letting a memory go now asks first.
+
 ## 1.3.0-rc1+p011 — one window: Install, Run, Uninstall
 
 - Double-click `Hearth.command` to get a small Hearth window with three big green buttons: Install, Run and Uninstall, plus "Forgot password?".

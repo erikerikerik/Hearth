@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0-rc1+p012 — a clearer workshop
+
+- The brown haze over the workshop and the half-open orb is gone, so text, glass and brass are crisp.
+- Nothing is cut off on shorter or narrower windows any more; the workshop scrolls when it needs to.
+- Captions inside the orb are larger and turn page at a sentence instead of starting halfway through one.
+- One typeface throughout, larger small print, and plainer wording in place of technical terms.
+- Vials and gears show that they can be dragged. Letting a memory go now asks first.
+
+## 1.3.0-rc1+p011 — one window: Install, Run, Uninstall
+
+- Double-click `Hearth.command` to get a small Hearth window with three big green buttons: Install, Run and Uninstall, plus "Forgot password?".
+- Install no longer needs Homebrew, admin rights or the Terminal. If the Mac's Python is too old, a private Python is set up in the home folder first.
+- You choose your own Hearth password once. It is saved only as a hash, and "Forgot password?" replaces it without touching memories.
+- Uninstall shows exactly what it will delete and asks first. It never touches other apps' models or the Hearth folder itself.
+- New plain-language guide: `START-HERE.md`.
+- Run starts with just the saved password, and an older copy of Hearth that is still open is no longer mistaken for this one.
+- Tested on a Mac mini: Install, password and Uninstall work. The window's first-run crash and its alignment were fixed after that run; Run and Stop from the window still need a second Mac run.
+
 ## 1.3.0-rc1+p010 — a polish pass over every surface
 
 - One consistent family of buttons and text fields across the workshop, the shelf key and the melt dialog, with hover, pressed, focus and disabled states.

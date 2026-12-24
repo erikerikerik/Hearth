@@ -3,6 +3,9 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const require = createRequire(import.meta.url);
 // The build Mac uses its bundled Playwright and Brave; elsewhere set HEARTH_PLAYWRIGHT / HEARTH_BROWSER
@@ -15,9 +18,11 @@ const brave = process.env.HEARTH_BROWSER === "default" ? undefined : (process.en
 const python = [process.env.HEARTH_TEST_PYTHON, `${root}.venv-ai/bin/python`, `${root}.venv/bin/python`].find((candidate) => candidate && existsSync(candidate));
 if (!python) throw new Error("No Hearth test Python found; set HEARTH_TEST_PYTHON");
 
+// A throwaway data folder: every run starts from fresh synthetic records and leaves runtime/ alone.
+const dataDir = mkdtempSync(join(tmpdir(), "hearth-acceptance-"));
 const server = spawn(python, ["run_dev.py"], {
   cwd: root,
-  env: { ...process.env, HEARTH_DEV_PASSWORD: password, HEARTH_COOKIE_SECURE: "0", HEARTH_DEV_TOOLS: "1", HEARTH_PORT: "4174", HEARTH_VOICE_ENABLED: "0", HEARTH_LLM_ENABLED: "0" },
+  env: { ...process.env, HEARTH_DEV_PASSWORD: password, HEARTH_COOKIE_SECURE: "0", HEARTH_DEV_TOOLS: "1", HEARTH_PORT: "4174", HEARTH_DATA_DIR: dataDir, HEARTH_VOICE_ENABLED: "0", HEARTH_LLM_ENABLED: "0" },
   stdio: "ignore",
 });
 
@@ -119,6 +124,27 @@ try {
   assert.match(await page.locator("#memlist").innerText(), /Corrected by her/i);
   process.stdout.write("memory correction checked\n");
 
+  // Letting a memory go asks first; Escape keeps it and does not close the curtain.
+  await page.locator('#memlist button[data-a="ask"]').first().click();
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.a), "stay");
+  await page.keyboard.press("Escape");
+  assert.match(await page.locator("#memlist").innerText(), /Synthetic corrected wording/);
+  assert.equal(await page.locator("#back").getAttribute("inert"), null);
+  await page.locator('#memlist button[data-a="ask"]').first().click();
+  await page.locator('#memlist button[data-a="let"]').first().click();
+  await page.waitForFunction(() => !/Synthetic corrected wording/.test(document.querySelector("#memlist").innerText));
+  // Nothing in the workshop is cut off without a way to scroll to it.
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".station")].filter((e) => e.scrollHeight > e.clientHeight + 2).map((e) => e.className)), []);
+  process.stdout.write("let go checked\n");
+
+  // Captions page like subtitles: a sentence break or the last clause starts the new page, never a stray word.
+  const caption = async (words) => {
+    await page.evaluate((text) => window.hearthRealtime.receive({ type: "assistant.delivered", v: 1, ts: 99, turn_id: "browser-check", text_so_far: text, final: false }), words);
+    return (await page.locator("#cap").innerText()).replace(/\s+/g, " ").trim();
+  };
+  assert.equal(await caption("One two three four five six seven eight nine. Ten eleven"), "Ten eleven");
+  assert.equal(await caption(`${"word ".repeat(32).trim()}, then a short clause`), "then a short clause");
+
   await page.evaluate(() => window.hearthRealtime.receive({ type: "assistant.delivered", v: 1, ts: 100, turn_id: "browser-check", text_so_far: "Only delivered words appear", final: false }));
   assert.equal((await page.locator("#cap").innerText()).trim(), "Only delivered words appear");
   const beadsBefore = await page.locator("#bjars .bead").count();
@@ -160,4 +186,5 @@ try {
     server.kill("SIGTERM");
     await Promise.race([once(server, "exit"), new Promise((resolve) => setTimeout(resolve, 2_000))]);
   }
+  rmSync(dataDir, { recursive: true, force: true });
 }

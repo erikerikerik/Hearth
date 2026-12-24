@@ -66,10 +66,16 @@ if /usr/sbin/lsof -nP -iTCP:4173 -sTCP:LISTEN >/dev/null 2>&1; then
   fail "port 4173 is occupied by something other than Hearth"
 fi
 
-printf 'Choose the temporary test-bed password: '
-IFS= read -r -s HEARTH_PASSWORD
-printf '\n'
-[ "${#HEARTH_PASSWORD}" -ge 12 ] || fail "use at least 12 characters"
+# A password saved by Hearth.command (only its Argon2id hash, in auth.json) wins over a typed one.
+HEARTH_PASSWORD=""
+if [ -s "$DATA/auth.json" ]; then
+  say "Using the saved Hearth password. (Forgot it? Open Hearth.command and choose \"Forgot password?\".)"
+else
+  printf 'Choose the temporary test-bed password: '
+  IFS= read -r -s HEARTH_PASSWORD
+  printf '\n'
+  [ "${#HEARTH_PASSWORD}" -ge 12 ] || fail "use at least 12 characters"
+fi
 
 /bin/mkdir -p "$DATA" "$LOGS"
 /bin/chmod 700 "$DATA" "$LOGS"

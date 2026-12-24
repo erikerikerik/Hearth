@@ -731,6 +731,100 @@ body:has(#front.open) .mic-chip{left:auto;right:18px;transform:none;top:16px}
 }
 @media (prefers-reduced-motion:reduce){.bjar:hover .glass{transform:none}.bottom,.slip,.cog svg{transition:none}}
 @media (min-width:821px) and (max-height:820px){.try .a{font-size:15px;line-height:1.36}}
+
+/* --- P013 contrast. Three planes: the room is dark and quiet, stations sit on it, and anything useful is the lightest thing there ---
+   Measured in the browser: text aims for 7:1 on what is painted behind it (lowest in active use 5.5:1), control edges for 3:1.
+   Lanterns beside the centre one stay faded on purpose. */
+:root{--ink-1:#fff6e2;--ink-2:#ecdcb9;--ink-3:#d3c096;--brass-hi:#f3d48e;--line:#a98549;--line-soft:rgba(201,163,91,.3);
+  --station:#1b120b;--raised:#3b2817;--control:#5b4123;--control-hi:#775630;--edge:#c39a56}
+#back{background:linear-gradient(180deg,#0c0806,#070403)}
+.bgcog{opacity:.05}
+.mote{opacity:.5}
+.station{background:linear-gradient(180deg,#21160d,var(--station) 120px);border-color:#8a6836;
+  box-shadow:inset 0 1px 0 rgba(255,226,170,.2),0 10px 28px rgba(0,0,0,.6)}
+.station::before,.station::after{opacity:1}
+.web{opacity:.12}
+.station h2,.station h3{font-size:23px}
+
+/* controls: one solid, lighter fill, so a button never reads as part of the wood */
+.mrow button,.mrow button[data-a="ask"],.lcard .cyc,.reset,.addnote,.hear,.lnav,.vchips button{
+  background:linear-gradient(180deg,#6a4c2a,var(--control));border:1px solid var(--edge);color:var(--ink-1);box-shadow:0 1px 0 rgba(255,232,185,.22) inset,0 2px 4px rgba(0,0,0,.5)}
+.mrow button:hover,.lcard .cyc:hover,.reset:hover,.addnote:hover,.hear:hover,.lnav:hover,.vchips button:hover{
+  background:linear-gradient(180deg,#8a6538,var(--control-hi));border-color:#f0cd86;color:#fff}
+.mrow button[data-a="keep"]{background:linear-gradient(180deg,#4f7443,#3c5c33);border-color:#9fce89;color:#fff}
+.mrow button[data-a="keep"]:hover{background:linear-gradient(180deg,#5f8a51,#4a6f3f);border-color:#bfe6ac}
+.mrow button[data-a="ask"]{background:none;box-shadow:none;border-color:#97754a;color:var(--ink-2)}
+.mrow button[data-a="ask"]:hover{background:#5a2c1a;border-color:#e58b60;color:#fff}
+.mrow button.gone{background:#a94a24;border-color:#f0a07a}
+.lcard[data-mode=unlit] .cyc,.lcard.empty .cyc,.lcard[data-mode=off] .cyc{color:var(--ink-1)}
+.vchips button[aria-checked=true]{background:linear-gradient(180deg,#f0bd62,#d2953b);border-color:#ffe1a0;color:#241505;box-shadow:0 0 14px rgba(240,169,74,.35)}
+.vchips i{color:var(--ink-2)}.vchips button[aria-checked=true] i{color:#3a240a}
+.slip{border:1.5px dashed var(--edge);background:var(--raised);color:var(--ink-1)}
+.slip:hover{background:var(--control)}
+.sw{background:#120b06;border:1.5px solid var(--edge)}.sw::after{background:var(--ink-2)}
+.sw[aria-checked=true]{background:#d08f35;border-color:#ffd991}.sw[aria-checked=true]::after{background:#fff6e2;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.plate .melt{background:#63291a;border-color:#dd7f55;color:#ffe6d9}.plate .melt:hover{background:#873a22}
+.plate .melt.pending{background:#6a4714;border-color:var(--amber);color:#fff1d6}
+
+/* jars, vials and gears: lit from behind, brighter glass and metal */
+.glass{border-color:#e2cfa2;background:linear-gradient(100deg,rgba(255,244,214,.3),rgba(255,244,214,.12) 40%,rgba(255,244,214,.22))}
+.glass::before{background:linear-gradient(180deg,hsla(var(--h),75%,58%,.7),hsla(var(--h),75%,45%,.92))}
+.bjar:hover .glass{border-color:#fff0c8}
+.bjar[aria-pressed=true] .glass{border-color:#ffc266;box-shadow:0 0 0 2px #ffb44d,0 0 26px rgba(240,169,74,.5)}
+.bjar .nm{background:linear-gradient(#f7e9c4,#e4d0a0);color:#261808}
+.bjar[aria-pressed=true] .nm{background:linear-gradient(#ffd591,#f2ae4c)}
+.bjar[aria-pressed=true] .ct{color:#ffc266}
+.jars::after{background:linear-gradient(#a97a40,#63421f)}
+.bead{width:17px;height:17px;box-shadow:0 0 0 1px rgba(20,10,4,.55)}
+.bead.reinforced{opacity:1}.bead.candidate{border-color:hsl(var(--h),90%,80%);background:rgba(20,10,4,.4)}
+.legend .bead{width:14px;height:14px}
+.jarhead{font-size:18px}
+.mrow{background:var(--raised);border-color:#7d6037;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.mrow:hover{border-color:var(--edge)}
+.mrow .tx{font-size:17px}.mrow .st{font-size:14px;color:var(--ink-2)}
+.mrow.editing{border-color:var(--amber)}.mrow.parting{border-color:#e58b60}
+.field{background:#0d0704;border-color:var(--edge);color:var(--ink-1)}.field::placeholder{color:#b9a57d}
+.lport{border-color:#b48b4a;background:radial-gradient(ellipse 70% 60% at 50% 60%,rgba(240,169,74,.2),transparent 72%),linear-gradient(180deg,#0d0704,#1a0f07);background-attachment:local}
+.lcard .t{color:var(--ink-1)}.lcard .m{color:var(--ink-2)}
+.master span{color:var(--ink-1)}
+.vial .tube{border-color:#e2cfa2;background:rgba(255,244,214,.16)}
+.vial .tube::before{background:repeating-linear-gradient(0deg,rgba(255,240,205,.85) 0 1px,transparent 1px 10%)}
+.vial .liq{background:linear-gradient(180deg,hsl(var(--h),85%,64%),hsl(var(--h),80%,46%))}
+.vial .grip{border-color:#fff;opacity:.9}
+.vial .tag,.cog .tag{font-size:16px}
+.vial .tag b,.cog .tag b{font-size:15px;color:var(--ink-2)}
+.cog svg{filter:brightness(1.2) drop-shadow(0 4px 5px rgba(0,0,0,.6))}
+.cog:not([aria-hidden]):hover svg{filter:brightness(1.35) drop-shadow(0 4px 6px rgba(0,0,0,.6))}
+.cog::after{opacity:.15}
+#cIdle{opacity:.6}
+.gauge{filter:none}
+.try .a{background:var(--raised);border-color:#7d6037;color:var(--ink-1);box-shadow:none}
+
+/* front of house: a darker well behind lighter words */
+#well{background:radial-gradient(closest-side,rgba(6,2,9,.8) 0,rgba(6,2,9,.62) 62%,rgba(6,2,9,0) 100%)}
+#cap{color:#fffaf0;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.8)}
+#cap.user span{color:#dcfbf6}#cap.idle{opacity:1}
+.status{font-size:16px;color:var(--ink-2)}
+.pull,.pull.more{color:var(--ink-1);border-color:var(--edge);background:linear-gradient(180deg,#4a3219,#291a0c)}
+.pull:hover{border-color:#f0cd86;background:linear-gradient(180deg,#654623,#3a2611)}
+.mic-chip{color:var(--ink-1);background:rgba(16,9,5,.92);border-color:var(--edge)}
+
+/* dialog and key */
+.gate{background:#1b120b}
+.dlg{background:rgba(4,2,1,.84)}
+.dlgcard{background:linear-gradient(180deg,#382616,#2a1b0f),#2a1b0f;border-color:var(--edge)}
+.dlgcard p{color:var(--ink-1)}
+.mdbtns button{background:var(--control);border-color:var(--edge);color:var(--ink-1)}
+.mdbtns button:hover{background:var(--control-hi);color:#fff}
+.mdbtns .hold{background:#63291a;border-color:#dd7f55;color:#ffe6d9}
+
+/* found by measuring: small or half-faded things that still fell short */
+.note .x{opacity:1;color:#4a3212}.note .by{opacity:1;color:#4a3414}
+.mrow button[data-a="keep"]{background:linear-gradient(180deg,#416338,#34522c)}
+.mrow button.gone{background:#8f3b1b}
+.vchips button{background:linear-gradient(180deg,#54391d,#48311a)}.vchips i{color:#f6e8c8}.vchips button[aria-checked=true] i{color:#2a1804}
+.keybtn{color:#1c1005}
+@media (max-width:820px){#cDir .tag{left:32%}}
 </style>
 </head>
 <body>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0-rc1+p013 — stronger contrast
+
+- Much stronger contrast: the room is darker, and buttons, words, jars and gears stand clearly in front of it.
+- On phones, the "Direct" label is no longer hidden behind a gear.
+
 ## 1.3.0-rc1+p012 — a clearer workshop
 
 - The brown haze over the workshop and the half-open orb is gone, so text, glass and brass are crisp.

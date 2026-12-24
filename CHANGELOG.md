@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0-rc1+p013 — stronger contrast
+
+- Much stronger contrast: the room is darker, and buttons, words, jars and gears stand clearly in front of it.
+- On phones, the "Direct" label is no longer hidden behind a gear.
+
 ## 1.3.0-rc1+p012 — a clearer workshop
 
 - The brown haze over the workshop and the half-open orb is gone, so text, glass and brass are crisp.
@@ -7,7 +12,6 @@
 - Captions inside the orb are larger and turn page at a sentence instead of starting halfway through one.
 - One typeface throughout, larger small print, and plainer wording in place of technical terms.
 - Vials and gears show that they can be dragged. Letting a memory go now asks first.
-- Much stronger contrast: the room is darker, and buttons, words, jars and gears stand clearly in front of it.
 
 ## 1.3.0-rc1+p011 — one window: Install, Run, Uninstall
 

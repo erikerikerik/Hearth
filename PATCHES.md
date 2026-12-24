@@ -1,6 +1,6 @@
 # Hearth patch ledger
 
-Current build: **`1.3.0-rc1+p012`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
+Current build: **`1.3.0-rc1+p013`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
 
 The live folder became a local Git repository on 2026-11-06. The recovered P002 state is commit `9e7fbb9b49d6`. Runtime databases, model environments and other private/generated data are ignored. The public remote is `https://github.com/erikerikerik/Hearth`.
 
@@ -16,8 +16,9 @@ The live folder became a local Git repository on 2026-11-06. The recovered P002 
 | P008 `installer-voice-loop` | In review (branch `p008-installer-voice-loop`) | Linux test results below; tag `v1.3.0-rc1-p008` only after the Mac build and smoke test pass | Make `Hearth.app` carry the whole local voice loop: pinned runtime, consented verified model download, supervised language model |
 | P009 `conversation-tone` | In review (branch `p009-conversation-tone`, on top of P008) | Linux test results below | First real test: she liked the listening and asked for a little more back. Make the default slightly more engaging, connect the tone vials, and let her ask for a listener or a chat for the day |
 | P010 `gui-polish` | Merged (PR #3) | Linux test results and before/after screenshots below | Visual polish pass over every surface, inline memory correction and narrow-screen repairs, with behaviour and ids unchanged |
-| P011 `one-window-setup` | In review (branch `p011-one-script`) | Install, password and uninstall verified on a Mac mini; window fixes and Run/Stop need a second Mac run | One double-click window with Install, Run and Uninstall for non-technical people, with no Homebrew, admin rights or terminal |
-| P012 `visual-craft` | In review (branch `p012-visual-craft`, on top of P011) | Linux test results below | Clear the haze over the workshop, stop panels cutting off their contents, one type family, larger paged captions, plainer wording and a confirm step before a memory is let go |
+| P011 `one-window-setup` | Merged (PR #4) | Install, password and uninstall verified on a Mac mini; window fixes and Run/Stop need a second Mac run | One double-click window with Install, Run and Uninstall for non-technical people, with no Homebrew, admin rights or terminal |
+| P012 `visual-craft` | Merged (PR #5) | Linux test results below | Clear the haze over the workshop, stop panels cutting off their contents, one type family, larger paged captions, plainer wording and a confirm step before a memory is let go |
+| P013 `contrast` | In review (branch `p013-contrast`) | Contrast measurements and Linux test results below | Push the background back so the words and controls people use stand out |
 
 ## P003 repairs
 
@@ -182,8 +183,7 @@ What changed (all in `dist/index.html`):
 
 - **Haze removed.** The room's grain, stains and vignette were painted on top of the stations, and in the half-open curtain on top of the orb, with visible tile seams. They now sit behind the stations. The scratches, stains and drips are gone, and stations are no longer rotated by a fraction of a degree, which blurred their text.
 - **Nothing is cut off.** The top row has a minimum height and the workshop scrolls when the window is shorter. Before, notes, the "pin a note" button, lantern controls and the melt button could be clipped. The half-open curtain always lines up with the bench. Windows between 821 and 1100 px wide now show the Privacy Plate (and its melt button) and the Try it station, which used to be hidden there.
-- **Type.** One serif family instead of serif plus typewriter text, no text below 13 px, three text colours.
-- **Contrast (second pass, after feedback on the stills).** Three planes: the room is near black, stations sit on it, and what you read or touch is the lightest thing there. Buttons have a solid lighter fill and a brass edge; glass, liquid, gears and labels are brighter; the caption sits on a darker well. Measured from the painted pixels at 1440x900 and 390x844: median text contrast went from 8.4:1 to 11.5:1, and median control and panel edge contrast from 2.5:1 to 5.4:1. The lowest text in active use is 5.5:1 (the hovered "Yes, let it go" button). Lanterns beside the centre one stay faded because they are out of focus. This is darker than the UI handoff's walnut background, which is a deliberate deviation.
+- **Type.** One serif family instead of serif plus typewriter text, no text below 13 px, three text colours, all at least 4.5:1 against the lightest part of a station.
 - **Captions** are larger and turn like subtitle pages at a sentence or clause, instead of a sliding 13-word window that opened mid-sentence. Only new words fade in; before, every word faded in again on every update.
 - **Controls.** Vials show a grip and brighten on hover; gears brighten on hover; both say how to use them. "Pin a note" is a blank slip beside the notes. Note remove buttons are always visible, so touch screens can reach them. The selected jar's name heads its list.
 - **Letting a memory go asks first**, in the row, with focus on "Keep it". It still calls the same `DELETE /api/memories/{id}`.
@@ -195,3 +195,20 @@ Deviations from the UI handoff, documented: stations sit straight and unstained;
 `tests/browser_acceptance.mjs` now uses a throwaway data folder, and also checks the let-go step, that no station clips its contents, and caption paging.
 
 Verification (Linux, synthetic data only): Python 201 tests, 199 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 27 checks passed. Browser acceptance and all 18 synthetic voice checks passed in headless Chromium. Screens were compared at 1440 x 900, 1280 x 720, 960 x 800 and 390 x 844 using Bitstream Charter. Not yet run in Brave or seen on the Mac; owner visual sign-off is still open.
+
+## P013 contrast
+
+The owner looked at the P012 stills and asked for more contrast between the background and the items that are useful. P012 had already been merged, so this is its own patch.
+
+What changed (one CSS layer at the end of the styles in `dist/index.html`; no script, id, API or wording changes):
+
+- **Three planes.** The room is near black, stations sit on it, and what you read or touch is the lightest thing there.
+- **Controls** have a solid lighter fill and a brass edge. "That's right" is green, the chosen voice is lit, and the melt button is a clearer red.
+- **Jars, vials, gears and labels** are brighter. Captions sit on a darker well.
+- **Phone.** The "Direct" label was partly hidden behind the next gear and now sits clear of it.
+
+Measured from painted pixels in headless Chromium at 1440x900 and 390x844, P012 against P013: median text contrast 8.4:1 to 11.5:1, and median edge contrast of controls and panels 2.5:1 to 5.4:1. The lowest text in active use is 5.5:1 (the hovered "Yes, let it go" button). Lanterns beside the centre one stay faded because they are out of focus.
+
+Deviation from the UI handoff: the room and stations are darker than its walnut background.
+
+Verification (Linux, synthetic data only): Python 201 tests, 199 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 27 checks, browser acceptance and all 18 synthetic voice checks passed. Not yet run in Brave or seen on the Mac.

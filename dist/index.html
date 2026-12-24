@@ -1765,8 +1765,8 @@ window.__hearth={glide:glide,detents:detents,runDemo:runDemo,S:S,setTone:setTone
     $('#voiceState').textContent=!data.voice_loop?'No voices are installed on this Mac yet.':data.voice_error?'Local voice is unavailable.':data.voice_ready?'These voices live on this Mac':'Local voices are warming up…';
   },
   setTonePreview:function(data){if(data&&data.text)$('#tryA').textContent=data.text},
-  showResting:function(){S.resting=true;front.dataset.speaker='resting';$('#degraded').hidden=true;setStatus();if(window.hearthOrbRenderer)window.hearthOrbRenderer.forceFallback('backend_unavailable')},
-  showReady:function(){S.resting=false;front.dataset.speaker=S.speaker;setStatus()},
+  showResting:function(){S.resting=true;front.dataset.speaker='resting';capEl.className='idle';capEl.textContent='Hearth is resting.';$('#degraded').hidden=true;setStatus();if(window.hearthOrbRenderer)window.hearthOrbRenderer.forceFallback('backend_unavailable')},
+  showReady:function(){S.resting=false;front.dataset.speaker=S.speaker;if(S.speaker==='idle')idleCap();setStatus()},
   applyWorkshop:function(data){
     mem=data.memories.map(function(m){return{id:m.id,cat:m.category,text:m.text,st:m.status}});
     LAN=data.lanterns.map(function(l){return{id:l.id,k:'lan',t:l.name,lvl:l.level,mode:l.mode,note:l.note}});

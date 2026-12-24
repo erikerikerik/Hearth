@@ -7,6 +7,7 @@
 - Captions inside the orb are larger and turn page at a sentence instead of starting halfway through one.
 - One typeface throughout, larger small print, and plainer wording in place of technical terms.
 - Vials and gears show that they can be dragged. Letting a memory go now asks first.
+- Much stronger contrast: the room is darker, and buttons, words, jars and gears stand clearly in front of it.
 
 ## 1.3.0-rc1+p011 — one window: Install, Run, Uninstall
 

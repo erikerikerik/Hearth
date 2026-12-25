@@ -30,7 +30,7 @@ The controller replaces a renderer after three consecutive errors. Sustained slo
 
 ## The 3D workshop
 
-`dist/workshop/bootstrap.js` may stand a WebGL room behind the workshop. The HTML controls remain the only source of state: the room measures them, places a model behind each and follows changes through a `MutationObserver`. It has no storage, network access or application state, and removing the `room3d` class restores the flat workshop. It draws only while the curtain is open.
+`dist/workshop/bootstrap.js` may stand a WebGL room behind the workshop. The HTML controls remain the only source of state: the room measures them, places a model behind each and follows changes through a `MutationObserver`. It has no storage, network access or application state, and removing the `room3d` class restores the flat workshop. It draws only while the curtain is open. `finish.js` holds the drawing passes and `weather.js` the light, steam and idle motion; neither reads or writes application state.
 
 ## U2 event seam
 

@@ -4,16 +4,18 @@
 // screen-reader behaviour; this module reads where those controls are and stands a modelled object behind each one. If WebGL is
 // missing or fails, removing the "room3d" class brings the flat workshop back with nothing lost.
 import {
-  NeutralToneMapping, BufferAttribute, BufferGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera,
-  Plane, PlaneGeometry, PMREMGenerator, PointLight, Points, PointsMaterial, Scene, SRGBColorSpace, Vector3, WebGLRenderer, AdditiveBlending, SphereGeometry,
+  BufferAttribute, BufferGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera,
+  Plane, PlaneGeometry, PMREMGenerator, PointLight, Points, PointsMaterial, Scene, SphereGeometry, SpotLight, Sprite, SRGBColorSpace, Vector3, WebGLRenderer, AdditiveBlending,
 } from "/vendor/three-0.188.0.min.js";
 import { createMaterials, loadTextures } from "./materials.js";
-import { archedWall, board, dial, doorKey, drawers, flask, gear, jar, key, lantern, mesh, planks, plate, resetRandom, sheet, vial } from "./models.js";
+import { createFinish } from "./finish.js";
+import { createLife, createWindow } from "./weather.js";
+import { archedWall, board, books, bottle as makeBottle, candle as makeCandle, dial, doorKey, drawers, flask, gear, jar, key, lantern, mesh, planks, plate, resetRandom, sheet, vial } from "./models.js";
 
 const EYE = 1500;         // distance from the eye to the plane the controls sit on
 const DEEP = 150;         // how far the alcoves go back
 const BENCH = 230;        // the bench is deeper
-const RAD = Math.PI / 180;
+const RAD = Math.PI / 180, TAU = Math.PI * 2;
 const TRAIN = { dir: 14, cha: 10, pace: 12 };
 
 /* What the glass and brass reflect: a tall cool window on the left, a warm lamp on the right, a dark room. */
@@ -35,12 +37,11 @@ function surroundings(renderer) {
 
 export async function openRoom({ back, canvas, reducedMotion = false, force = false, onLost = () => {} }) {
   // A browser without a real graphics chip would draw this on the processor and starve everything else, so it keeps the flat workshop.
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: !force });
+  const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: !force });
   const gl = renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info"), chip = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
   if (!force && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(chip)) { renderer.dispose(); throw new Error("no graphics chip"); }
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.toneMapping = NeutralToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.info.autoReset = false;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -51,20 +52,22 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
   const scene = new Scene(), camera = new PerspectiveCamera(30, 1, 60, 4000), room = new Group(), things = new Group();
   scene.background = new Color("#050302");
   scene.environment = surroundings(renderer);
-  scene.environmentIntensity = 0.75;
+  scene.environmentIntensity = 0.7;
   scene.add(room, things);
 
-  const sky = new HemisphereLight("#fff6ec", "#4a3420", 0.85), sun = new DirectionalLight("#fff7ee", 4.2), moon = new DirectionalLight("#8fb4d8", 0.5);
+  const sky = new HemisphereLight("#eef0f4", "#5a3a20", 0.62), sun = new DirectionalLight("#fff0dc", 3.7), moon = new SpotLight("#a9c8ff", 18, 0, 0.36, 0.25, 0);
+  const pane = createWindow(renderer), finish = createFinish(renderer), life = createLife({ scene, m, still: reducedMotion });
+  moon.map = pane.texture; moon.shadow.camera.near = 200; moon.shadow.camera.far = 5000;
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 1.2; sun.shadow.radius = 3.5;
-  const lamps = [0, 1, 2].map(() => { const lamp = new PointLight("#ff9c45", 0, 330, 1); scene.add(lamp); return lamp; });
+  const lamps = [0, 1, 2, 3].map(() => { const lamp = new PointLight("#ff9c45", 0, 330, 1); scene.add(lamp); return lamp; });
   scene.add(sky, sun, sun.target, moon, moon.target);
 
   const $ = (selector) => back.querySelector(selector), $$ = (selector) => [...back.querySelectorAll(selector)];
-  const state = { width: 1, height: 1, scroll: 0, ratio: Math.min(devicePixelRatio || 1, 2), look: { x: 0, y: 0, tx: 0, ty: 0 } };
+  const state = { width: 1, height: 1, scroll: 0, ratio: Math.min(devicePixelRatio || 1, 2), rich: true, look: { x: 0, y: 0, tx: 0, ty: 0 } };
   const live = new Map();   // element -> the object standing behind it
-  let origin = { left: 0, top: 0 }, shape = "", shutter = null, disposed = false, dirty = true, shadows = true, lit = [], vials = [], gears = {}, gauge = null, hovered = null, pressed = null;
+  let origin = { left: 0, top: 0 }, shape = "", shutter = null, disposed = false, dirty = true, shadows = true, lit = [], vials = [], gears = {}, gauge = null, bank = null, lampStand = null, spout = null, hovered = null, pressed = null;
 
   /* ---------- measuring the page ---------- */
   const measure = () => { const r = back.getBoundingClientRect(); origin = { left: r.left, top: r.top }; state.scroll = back.scrollTop; };
@@ -86,8 +89,9 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
 
   /* ---------- the fixed carpentry ---------- */
   const put = (object, x, y, z) => { object.position.set(x, -y, z); room.add(object); return object; };
-  const shade = (x, y, w, h, z) => put(mesh(new PlaneGeometry(w, h), m.recess, { cast: false, receive: false, order: 0 }), x + w / 2, y + h / 2, z);
-  const pool = (x, y, w, h, z, color, opacity) => put(mesh(new PlaneGeometry(w, h), m.pool(color, opacity), { cast: false, receive: false, order: 0 }), x, y, z);
+  const shade = (x, y, w, h, z) => put(mesh(new PlaneGeometry(w, h), m.recess, { cast: false, receive: false, order: 1 }), x + w / 2, y + h / 2, z);
+  const pool = (x, y, w, h, z, color, opacity) => put(mesh(new PlaneGeometry(w, h), m.pool(color, opacity), { cast: false, receive: false, order: 2 }), x, y, z);
+  const net = (x, y, w, h, z, hue, opacity) => put(mesh(new PlaneGeometry(w, h), m.caustic(hue, opacity), { cast: false, receive: false, order: 2 }), x, y, z);
   const FRONT = 18;
 
   /* The carcass does not cast shadows: its corners are shaded by shade(), and real ones cut the back walls into hard black blocks. */
@@ -112,7 +116,7 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
     resetRandom();
     for (const item of live.values()) { things.remove(item.object); purge(item.object); }
     live.clear();
-    vials = []; gears = {}; gauge = null; shutter = null;
+    vials = []; gears = {}; gauge = null; shutter = null; bank = null; lampStand = null;
     const shelf = rectOf($("#shelf")), lanterns = rectOf($("#lanterns").closest(".station")), voice = rectOf($(".voicest")), privacy = rectOf($(".plate"));
     const rows = [];
     for (const station of $$(".bench .station").filter(visible)) {
@@ -143,14 +147,17 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
     put(planks(shelf.w, shelf.y + shelf.h - under, m.board, 220), shelf.x + shelf.w / 2, (under + shelf.y + shelf.h) / 2, -26);
     shade(shelf.x, under, shelf.w, shelf.y + shelf.h - under, -24);
     const list = rectOf($("#memlist"));
-    if (list.h > 60) put(drawers(shelf.w - 16, list.h + 8, m), shelf.x + shelf.w / 2, list.y + list.h / 2, -30);
+    if (list.h > 60) bank = put(drawers(shelf.w - 16, list.h + 8, m), shelf.x + shelf.w / 2, list.y + list.h / 2, -30);
     put(board(shelf.w, 14, DEEP - 10, m.shelf, "x"), shelf.x + shelf.w / 2, under + 4, -DEEP / 2 - 14);
     for (const y of lines) {
       const plank = put(board(shelf.w + 4, 15, DEEP + 28, m.shelf, "x"), shelf.x + shelf.w / 2, y + 7.5, (30 - DEEP) / 2);
       plank.castShadow = true;
       const tall = glass[0].h;
-      for (const g of glass.filter((o) => Math.abs(o.y + o.h - y) < 6)) pool(g.x + g.w / 2, y - tall * 0.45, g.w * 1.9, tall * 1.9, -DEEP + 8, "#ffb765", 0.5);
+      for (const g of glass.filter((o) => Math.abs(o.y + o.h - y) < 6)) pool(g.x + g.w / 2, y - tall * 0.45, g.w * 1.9, tall * 1.9, -DEEP + 8, "#ffb765", 0.24);
     }
+
+    // light that came through the jars lands on the wall behind them in their own colour
+    for (const button of $$(".bjar")) { const g = rectOf(button.querySelector(".glass")); net(g.x + g.w * 0.66, g.y + g.h * 0.62, g.w * 1.5, g.h * 1.1, -DEEP + 10, Number(button.style.getPropertyValue("--h")), 0.34); }
 
     /* lanterns hang in an arched niche */
     const port = rectOf($("#lport")), cx = lanterns.x + lanterns.w / 2, cy = lanterns.y + lanterns.h / 2;
@@ -179,6 +186,8 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
       for (const x of [left + 7, right - 7]) put(board(14, floor - first.y + 4, 54, m.rack, "y", 4), x, (floor + first.y - 4) / 2, -28);
       pool(mid, first.y + first.h * 0.5, (right - left) * 1.5, first.h * 2, -BENCH + 8, "#ffb765", 0.34);
     }
+    for (const tube of $$(".vial")) { const t = rectOf(tube.querySelector(".tube")); net(t.x + t.w * 1.05, t.y + t.h * 0.6, t.w * 1.9, t.h * 0.9, -BENCH + 10, Number(tube.style.getPropertyValue("--h")), 0.22); }
+    for (const r of rows) furnish(r);
     const cog = $("#cogs");
     if (visible(cog)) {   // the iron stand the gears turn on
       const r = rectOf(cog), floor = bench(r).y + bench(r).h, dir = boxOf($("#cDir")), cha = boxOf($("#cCha")), pace = boxOf($("#cPace")), face = boxOf($(".gauge svg") ? $(".gauge") : $("#cPace"));
@@ -206,6 +215,22 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
     shutter = { clip: clip[0], x: shelf.x + shelf.w / 2, top, roll, height: shelf.y + shelf.h - top + 30, at: $("#gate").hidden ? 1 : 0, materials: [slat, pull], header: put(board(shelf.w, 9, 60, m.frame, "x"), shelf.x + shelf.w / 2, top - 5, 20) };
   }
 
+  /* Books, bottles and a lit candle stand only where the bench is empty, never behind a word or a control. */
+  function furnish(row) {
+    const floor = row.y + row.h, taken = $$(".bench *").filter((e) => visible(e) && (!e.children.length || e.matches("button, svg, input, .tube, .note, .try .a, h3"))).map(rectOf).filter((r) => r.w && r.y + r.h > floor - 150 && r.y < floor && r.x < row.x + row.w && r.x + r.w > row.x);
+    const free = (wide, tall) => {
+      const wall = taken.filter((r) => r.y + r.h > floor - tall).map((r) => [r.x - 5, r.x + r.w + 5]).sort((a, b) => a[0] - b[0]);
+      let at = row.x + 10, best = null;
+      for (const [from, to] of [...wall, [row.x + row.w - 10, Infinity]]) { const room_ = from - at; if (room_ >= wide && (!best || room_ < best.room_)) best = { room_, x: at + room_ / 2 }; at = Math.max(at, to); }
+      return best && best.x;
+    };
+    const place = (wide, tall, make, z) => { const x = free(wide, tall); if (!x) return null; const made = make(), object = made.group || made; put(object, x, floor - 3, z); taken.push({ x: x - wide / 2, w: wide, y: floor - tall, h: tall }); return made; };
+    if (!lampStand) { lampStand = place(40, 128, () => makeCandle(m), -30); }
+    place(112, 60, () => books(m), -52);
+    place(46, 104, () => makeBottle(18, 86, m), -60);
+    place(40, 76, () => makeBottle(14, 62, m), -48);
+  }
+
   /* ---------- the things people use ---------- */
   const TITLES = ".station h2, .station h3", PAPERS = ".mrow, .note, .try .a", TAGS = ".bjar .nm, .vial .tag, .cog .tag, .gauge span", BUTTONS = "button.keybtn, .mrow button, .lcard .cyc, .reset, .addnote, .hear, .lnav, .vchips button, .plate .melt";
   function keyLook(b) {
@@ -219,6 +244,7 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
   function cutMaterial(name, box) {
     let entry = cuts.get(box);
     if (!entry) cuts.set(box, entry = { planes: [new Plane(new Vector3(0, -1, 0), 0), new Plane(new Vector3(0, 1, 0), 0)], made: {} });
+    updateCuts();
     if (!entry.made[name]) { entry.made[name] = m[name].clone(); entry.made[name].clippingPlanes = entry.planes; entry.made[name].clipShadows = true; }
     return entry.made[name];
   }
@@ -308,9 +334,10 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
       gauge = keep(face, `d${radius}`, () => dial(radius, m.dialPush, m), (i) => stand(i.object, r.x + r.w / 2, r.y + r.h / 2, 0));
       gauge.target = Number((($("#gNeedle").getAttribute("transform") || "").match(/rotate\((-?[\d.]+)/) || [])[1] || -120);
     }
-    const bottle = $("#flask");
+    const bottle = $("#flask"); spout = null;
     if (visible(bottle) && bottle.querySelector("svg rect")) {
       const r = rectOf(bottle), liquid = bottle.querySelector("svg g rect"), hue = Math.round(Number((liquid.getAttribute("fill").match(/hsl\((\d+)/) || [])[1] || 40) / 3) * 3, level = (150 - Number(liquid.getAttribute("y"))) / 150 * 0.9;
+      spout = { x: r.x + r.w / 2, top: r.y + 4, wide: r.w * 0.3 };
       keep(bottle, `f${r.w | 0},${r.h | 0},${hue},${level.toFixed(2)}`, () => flask(r.w, r.h, hue, level, m), (i) => stand(i.object, r.x + r.w / 2, r.y + r.h / 2, -8));
     }
     const lock = $(".plate .lock");
@@ -339,14 +366,34 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
     sun.position.set(cx - 520, cy + 820, 1150); sun.target.position.set(cx, cy, -40);
     Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 200, far: 2600 });
     sun.shadow.camera.updateProjectionMatrix();
-    moon.position.set(cx + 900, cy + 200, 500); moon.target.position.set(cx, cy, 0);
+    // The moon stands outside a tall window behind the visitor's left shoulder.
+    moon.position.set(cx - state.width * 0.95, cy + state.height * 0.95, 1150); moon.target.position.set(cx - state.width * 0.10, cy - state.height * 0.10, -140);
+    moon.angle = Math.atan(half * 0.56 / moon.position.distanceTo(moon.target.position));
     lamps.forEach((lamp, index) => {
-      const source = lit[index];
-      lamp.userData.power = source ? 26 + source.heat * 46 : 0;
-      if (source) lamp.position.copy(source.item.object.position).add(new Vector3(0, 0, 26));
+      const source = lit[index], candle = index === 3 && lampStand;
+      lamp.userData.power = source && index < 3 ? 26 + source.heat * 46 : candle ? 34 : 0;
+      if (candle) lamp.position.copy(lampStand.group.position).add(new Vector3(0, 116, 30));
+      else if (source) lamp.position.copy(source.item.object.position).add(new Vector3(0, 0, 26));
       lamp.intensity = lamp.userData.power;
     });
   }
+
+  /* What the idle room is allowed to play with right now. */
+  const around = {
+    lamp: () => (lit[0] ? lit[0].item.object.position : lampStand ? lamps[3].position : null),
+    gears: () => !!(gears.dir && gears.cha),
+    steam: () => { if (!spout) return null; const p = new Group(); stand(p, spout.x, spout.top, -8); return { x: p.position.x, y: p.position.y, z: -8, tall: 150, wide: spout.wide }; },
+    view: () => ({ x: 0, y: -state.scroll, w: state.width, h: state.height }),
+    /** Drawers nothing on the page is lying in front of, nearest the bottom first. */
+    freeDrawers: () => {
+      if (!bank || !shutter || shutter.at < 0.99) return [];
+      const covers = $$("#memlist .mrow, #memlist p, #memlist li, #shelf button, #shelf p").filter(visible).map(rectOf), { width: w, height: h } = bank.userData.each;
+      return bank.userData.fronts.filter((drawer) => {
+        const x = bank.position.x + drawer.position.x, y = -bank.position.y - drawer.position.y;
+        return y > state.scroll + h && y < state.scroll + state.height - h && !covers.some((r) => r.x < x + w / 2 && r.x + r.w > x - w / 2 && r.y < y + h / 2 && r.y + r.h > y - h / 2);
+      }).reverse();
+    },
+  };
 
   /* ---------- dust in the light ---------- */
   const DUST = 70, dust = new BufferGeometry(), specks = new Float32Array(DUST * 3), drift = Array.from({ length: DUST }, (_, i) => [((i * 97) % 101) / 101, ((i * 57) % 89) / 89, ((i * 31) % 47) / 47]);
@@ -366,37 +413,41 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
   /* ---------- drawing ---------- */
   function resize() {
     const w = Math.max(1, back.clientWidth), h = Math.max(1, back.clientHeight);
+    state.ratio = Math.min(state.ratio, Math.max(1, Math.sqrt(4.6e6 / (w * h))));   // a very large screen does not need every last pixel
     if (w !== state.width || h !== state.height || renderer.getPixelRatio() !== state.ratio) {
       state.width = w; state.height = h;
       renderer.setPixelRatio(state.ratio);
       renderer.setSize(w, h, false);
+      finish.resize(Math.round(w * state.ratio), Math.round(h * state.ratio), state.rich ? (state.ratio > 1.5 ? 2 : 4) : 2);
       shape = "";
     }
   }
   function aim() {
     const near = 60, { x, y } = state.look;   // the eye moves a little; the plane the controls sit on stays exactly put
     camera.position.set(state.width / 2 + x, -(state.scroll + state.height / 2) + y, EYE);
-    camera.near = near;
+    camera.near = near; camera.userData.tall = state.height;
     const k = near / EYE;
     camera.projectionMatrix.makePerspective((-state.width / 2 - x) * k, (state.width / 2 - x) * k, (state.height / 2 - y) * k, (-state.height / 2 - y) * k, near, camera.far);
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); camera.updateMatrixWorld();
   }
   const ease = (from, to, dt, speed) => (reducedMotion || Math.abs(to - from) < 0.0004 ? to : from + (to - from) * (1 - Math.exp(-dt * speed)));
 
   /** Move everything one step. Returns true while something is still travelling. */
   function move(dt, time) {
     let moving = false;
+    const idle = life.step(dt, time, around);
     const go = (from, to, speed) => { const next = ease(from, to, dt, speed); if (next !== to) moving = true; return next; };
     for (const item of vials) { item.at = go(item.at ?? item.target, item.target, 14); item.made.pour(item.at); item.made.fizz(reducedMotion ? 2 : time); }
     if (gears.dir && gears.cha) {
       // Two meshed wheels: turning either one turns both, teeth always in the gaps.
       const { dir, cha } = gears, turn = (dir.value * 170 + cha.value * 120) * RAD, angle = Math.atan2(-(cha.centre[1] - dir.centre[1]), cha.centre[0] - dir.centre[0]);
       dir.turn = go(dir.turn ?? turn, turn, 9);
-      const a = -dir.turn;
+      let a = -dir.turn;
+      a -= life.out.teeth * TAU / TRAIN.dir;   // idling, the train moves on by whole teeth and looks the same after
       dir.made.wheel.rotation.z = a;
       cha.made.wheel.rotation.z = angle + Math.PI + Math.PI / TRAIN.cha - (a - angle) * TRAIN.dir / TRAIN.cha;
     }
-    if (gears.pace) { const turn = -gears.pace.value * 300 * RAD; gears.pace.turn = go(gears.pace.turn ?? turn, turn, 9); gears.pace.made.wheel.rotation.z = gears.pace.turn; }
+    if (gears.pace) { const turn = -gears.pace.value * 300 * RAD; gears.pace.turn = go(gears.pace.turn ?? turn, turn, 9); gears.pace.made.wheel.rotation.z = gears.pace.turn + life.out.teeth * TAU / TRAIN.pace; }
     for (const item of Object.values(gears)) { const at = (120 - item.value * 240) * RAD; item.hand = go(item.hand ?? at, at, 12); item.made.needle.rotation.z = item.hand; }
     if (gauge) { const at = -gauge.target * RAD; gauge.hand = go(gauge.hand ?? at, at, 7); gauge.made.needle.rotation.z = gauge.hand; }
     if (shutter) { shutter.at = go(shutter.at, shutter.target ?? shutter.at, 4.2); stand(shutter.roll, shutter.x, shutter.top, 38); shutter.clip.constant = shutter.roll.position.y; shutter.roll.position.y += shutter.at * shutter.height; shutter.roll.visible = shutter.at < 0.995; shutter.header.visible = shutter.roll.visible; }
@@ -408,16 +459,36 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
     }
     state.look.x = go(state.look.x, state.look.tx, 5); state.look.y = go(state.look.y, state.look.ty, 5);
     if (moving) shadows = true;
-    if (!reducedMotion) for (const [index, source] of lit.entries()) {
-      const flicker = 1 + 0.07 * Math.sin(time * 9.1 + index * 2) + 0.05 * Math.sin(time * 14.7 + index * 5);
-      if (lamps[index]) lamps[index].intensity = lamps[index].userData.power * flicker;
-      const { flame, halo } = source.item.made;
-      if (flame) { flame.userData.tall ??= flame.scale.y; flame.scale.y = flame.userData.tall * (0.94 + 0.09 * flicker); halo.userData.wide ??= halo.scale.x; halo.scale.setScalar(halo.userData.wide * (0.5 + 0.5 * flicker)); }
+    if (!reducedMotion) {
+      const flames = lit.slice(0, 3).map((source, index) => [source.item.made, lamps[index], index]);
+      if (lampStand) flames.push([lampStand, lamps[3], 3]);
+      for (const [{ flame, halo }, lamp, index] of flames) {
+        const flicker = 1 + 0.07 * Math.sin(time * 9.1 + index * 2) + 0.05 * Math.sin(time * 14.7 + index * 5) - idle.gust * (0.22 + 0.2 * Math.sin(time * 17 + index));
+        lamp.intensity = lamp.userData.power * flicker;
+        if (!flame) continue;
+        flame.userData.tall ??= flame.scale.y; flame.scale.y = flame.userData.tall * (0.94 + 0.09 * flicker); halo.userData.wide ??= halo.scale.x; halo.scale.setScalar(halo.userData.wide * (0.5 + 0.5 * flicker));
+      }
+      m.flame.rotation = -idle.gust * 0.55 + 0.03 * Math.sin(time * 3.1);
+      for (const [element, item] of live) {
+        if (item.made.flame || element.matches(".lamp")) item.object.rotation.z = idle.sway * 0.07;
+        else if (element.matches(".note")) item.object.rotation.x = -idle.gust * 0.10 * (1 + Math.sin(time * 13 + item.object.position.x));
+        else if (item.object.userData.marbles) item.object.userData.marbles.forEach(({ ball, y }, i) => { ball.position.y = y + idle.bob * 1.8 * Math.sin(time * 1.1 + i * 1.9 + item.object.position.x); ball.rotation.z = idle.bob * time * 0.2; });
+      }
+      if (bank) for (const drawer of bank.userData.fronts) {
+        const at = drawer === idle.drawer ? idle.drawerAt : 0;
+        drawer.userData.home ??= drawer.position.z;
+        if (drawer.position.z !== drawer.userData.home + at * 84) { drawer.position.z = drawer.userData.home + at * 84; shadows = true; }
+        if (at && !ember.parent) scene.add(ember);
+        if (at) { ember.position.set(bank.position.x + drawer.position.x, bank.position.y + drawer.position.y + bank.userData.each.height * 0.46, -6); ember.material.opacity = at * 0.8; ember.scale.set(bank.userData.each.width * 1.25, 70, 1); }
+      }
+      ember.visible = !!idle.drawer;
+      if (idle.name === "tick") shadows = true;
     }
     blowDust(reducedMotion ? 3 : time);
     return moving;
   }
 
+  const ember = new Sprite(m.glow("#ffab4a", 0.79)); ember.renderOrder = 8;
   let clock = 0, last = 0, painted = 0, request = 0, slow = 0, smooth = 0;
   const stats = { frames: 0, quality: "high", ratio: state.ratio };
   function paint(dt) {
@@ -426,9 +497,20 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
     const moving = move(dt, clock);
     if (shadows) { renderer.shadowMap.needsUpdate = true; shadows = false; }
     aim();
-    renderer.render(scene, camera);
+    const time = reducedMotion ? 3 : clock, { out } = life, air = finish.air;
+    renderer.info.reset();
+    pane.draw(time, out.gust);
+    moon.updateMatrixWorld(); moon.target.updateMatrixWorld(); moon.shadow.updateMatrices(moon);
+    air.moonMatrix.value.copy(moon.shadow.matrix); air.gobo.value = pane.texture; air.moonColor.value.set(0.42, 0.62, 1).multiplyScalar(0.00055);
+    lamps.forEach((lamp, i) => { air.lampAt.value[i].copy(lamp.position); air.lampColor.value[i].set(1, 0.50, 0.17).multiplyScalar(lamp.intensity * 0.02); });
+    finish.develop.exposure.value = 1.08 - out.hush * 0.12;
+    finish.render(scene, camera, { rich: state.rich, time });
     stats.frames += 1;
     return moving;
+  }
+  function economise() {
+    if (state.rich) { state.rich = false; m.simplify(); state.width = 0; } else state.ratio = state.ratio > 1.5 ? 1.5 : 1;
+    stats.quality = "balanced"; stats.ratio = state.ratio; dirty = true;
   }
   let travelling = false;
   function tick(now) {
@@ -438,8 +520,11 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
     // The browser asks for frames at its own pace; long gaps mean the room is too heavy here. First draw fewer pixels, then step aside.
     if (gap > 40) slow += gap > 200 ? 6 : 1; else if ((smooth += 1) > 30) slow = smooth = 0;
     // Nothing moving but candles and dust: draw at a third of the rate and leave the GPU to the voice.
-    if (dirty || travelling || (!reducedMotion && now - painted > 48)) {
-      if (slow > 14 && state.ratio > 1 && !force) { slow = 0; state.ratio = state.ratio > 1.5 ? 1.5 : 1; stats.quality = "balanced"; stats.ratio = state.ratio; dirty = true; }
+    if (dirty || travelling || (!reducedMotion && now - painted > (life.out.busy ? 30 : 48))) {
+      if (slow > 14 && !force && (state.rich || state.ratio > 1)) {   // first give up bent glass and contact shadows, then pixels
+        slow = 0;
+        economise();
+      }
       if (slow > 40 && !force) { close(); onLost("too-slow"); return; }
       travelling = paint(Math.min(0.05, (now - (painted || now - 16)) / 1000));
       painted = now;
@@ -456,7 +541,9 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
   sizes.observe(back);
   const control = (event) => (event.target.closest ? event.target.closest("button") : null);
   const on = (target, name, handler, options) => { target.addEventListener(name, handler, options); return () => target.removeEventListener(name, handler, options); };
+  const present = () => life.touch();
   const off = [
+    ...["pointermove", "pointerdown", "wheel", "scroll", "focusin"].map((name) => on(back, name, present, { passive: true, capture: true })), on(window, "keydown", present, true),
     on(back, "scroll", wake, { passive: true, capture: true }),
     on(window, "resize", wake),
     on(document, "visibilitychange", wake),
@@ -477,7 +564,7 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
     disposed = true;
     cancelAnimationFrame(request);
     watcher.disconnect(); sizes.disconnect(); off.forEach((stop) => stop());
-    purge(room); purge(things); renderer.dispose();
+    purge(room); purge(things); life.dispose(); pane.dispose(); finish.dispose(); renderer.dispose();
   }
 
   dirty = true;
@@ -488,5 +575,11 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
     /** Test hook: settle every movement and draw one frame. */
     settle(seconds = 3) { cancelAnimationFrame(request); request = -1; dirty = true; resize(); sync(); for (let t = 0; t < seconds; t += 0.05) move(0.05, clock += 0.05); dirty = false; shadows = true; paint(0); },
     resume() { request = 0; wake(); },
+    /** Test and filming hooks: start one idle moment, or step the stopped clock by hand and draw. */
+    moment(name) { return life.now(name, around); },
+    rest(seconds) { life.rest(seconds); },
+    touch() { life.touch(); },
+    economise,
+    step(seconds) { paint(seconds); return { ...life.out, drawer: !!life.out.drawer, quiet: life.quiet(), needles: Object.values(gears).map((g) => g.made.needle.rotation.z) }; },
   };
 }

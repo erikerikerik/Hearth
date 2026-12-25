@@ -56,11 +56,43 @@ try {
   assert.deepEqual(foreign, []);
   assert.deepEqual(errors, []);
 
+  // With reduced motion the room never fidgets, however long it is left.
+  const calm = await page.evaluate(() => { window.hearthRoom.settle(1); window.hearthRoom.rest(120); return window.hearthRoom.step(0.05); });
+  assert.deepEqual([calm.name, calm.hush, calm.gust, calm.bob], ["", 0, 0, 0]);
+
+  // Left alone, the room stirs a little. The dials keep telling the truth and a touch ends it.
+  const lively = await browser.newPage({ viewport: { width: 1000, height: 640 }, reducedMotion: "no-preference" });
+  lively.on("pageerror", (e) => errors.push(e.message));
+  await lively.goto(`${origin}/?room=3d`);
+  await lively.waitForFunction(() => window.hearthRoom, null, { timeout: 60_000 });
+  const idle = await lively.evaluate(() => {
+    const room = window.hearthRoom, run = (seconds) => { room.settle(seconds); return room.step(0.02); };
+    room.settle(1);
+    const before = room.step(0.02), started = room.moment("tick"), turning = run(0.4), after = run(2);
+    const draught = room.moment("draught"), blowing = run(3.2);
+    room.touch();
+    const stopped = run(2.5);
+    room.rest(90);
+    const late = run(6);
+    room.economise();   // the lighter drawing path must work too
+    room.settle(0.1);
+    return { before, started, turning, after, draught, blowing, stopped, late, quality: room.stats().quality };
+  });
+  assert.ok(idle.started && idle.turning.teeth > 0);
+  assert.equal(idle.after.teeth, 1, "idle wheels stop exactly one tooth on");
+  assert.deepEqual(idle.turning.needles, idle.before.needles, "idle motion never moves a dial");
+  assert.ok(idle.draught && idle.blowing.gust > 0.3);
+  assert.equal(idle.stopped.name, "");
+  assert.ok(idle.late.hush > 0.8);
+  assert.equal(idle.quality, "balanced");
+  assert.deepEqual(errors, []);
+  await lively.close();
+
   await page.evaluate(() => document.querySelector("#room").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
   await page.waitForFunction(() => document.documentElement.dataset.workshop === "flat");
   assert.equal(await page.locator("#room, .room3d").count(), 0);
   assert.equal(await page.locator("#memlist .mrow").count(), 2);
-  process.stdout.write("3D workshop checked: follows the controls, rests behind the curtain, falls back to flat.\n");
+  process.stdout.write("3D workshop checked: follows the controls, rests behind the curtain, falls back to flat, and idles without touching a dial.\n");
 } finally {
   await browser?.close();
   server.kill("SIGTERM");

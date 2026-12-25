@@ -99,3 +99,6 @@
   .room3d .cogs{flex:none;height:240px}
   .room3d .vial{width:76px}
 }
+
+/* moonlight falls across these words, so they are set brighter than on the flat workshop */
+.room3d .legend,.room3d .legend span{color:var(--ink-1)}

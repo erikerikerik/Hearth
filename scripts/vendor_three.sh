@@ -8,9 +8,9 @@ trap 'rm -rf "$work"' EXIT
 ( cd "$work" && npm init -y >/dev/null && npm install --silent three@0.188.0 esbuild@0.25 )
 cat > "$work/entry.js" <<'JS'
 export {
-  ACESFilmicToneMapping, AdditiveBlending, AmbientLight, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color,
+  AdditiveBlending, AmbientLight, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color,
   CylinderGeometry, DirectionalLight, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, FrontSide, Group, HemisphereLight, LatheGeometry, Mesh, MeshBasicMaterial,
-  MeshPhysicalMaterial, MeshStandardMaterial, NeutralToneMapping, NoColorSpace, Path, PCFShadowMap, PCFSoftShadowMap, PerspectiveCamera, Plane, PlaneGeometry, PMREMGenerator,
+  MeshPhysicalMaterial, MeshStandardMaterial, DepthTexture, HalfFloatType, LinearFilter, Matrix4, MultiplyBlending, NoBlending, NoColorSpace, OrthographicCamera, ShaderMaterial, UnsignedIntType, WebGLRenderTarget, Path, PCFShadowMap, PCFSoftShadowMap, PerspectiveCamera, Plane, PlaneGeometry, PMREMGenerator,
   PointLight, Points, PointsMaterial, RepeatWrapping, Scene, Shape, SphereGeometry, SpotLight, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader, TorusGeometry,
   Vector2, Vector3, WebGLRenderer, REVISION
 } from 'three';

@@ -1,9 +1,9 @@
 {
   "product_version": "1.3.0-rc1",
-  "build_id": "1.3.0-rc1+p013",
-  "patch_level": 13,
+  "build_id": "1.3.0-rc1+p014",
+  "patch_level": 14,
   "personal_use_ready": false,
-  "source_of_truth": "git tag v1.3.0-rc1-p013",
+  "source_of_truth": "git tag v1.3.0-rc1-p014",
   "patches": [
     {
       "id": "P001",
@@ -58,6 +58,10 @@
     {
       "id": "P013",
       "name": "contrast"
+    },
+    {
+      "id": "P014",
+      "name": "workshop-3d"
     }
   ]
 }

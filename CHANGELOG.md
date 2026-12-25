@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0-rc1+p014 — the workshop, built in 3D
+
+- The back of house is now a real room: wood, brass, glass and paper, lit by a warm lamp and by the lanterns themselves.
+- The jar shelf rolls open when the key turns. Liquid pours, gears mesh and dials move as the controls change.
+- Every control works as before, by mouse or keyboard. Computers that can't draw 3D well keep the flat workshop.
+
 ## 1.3.0-rc1+p013 — stronger contrast
 
 - Much stronger contrast: the room is darker, and buttons, words, jars and gears stand clearly in front of it.

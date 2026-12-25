@@ -28,6 +28,10 @@ Each factory declares name, semantic version, contract range and capabilities, t
 
 The controller replaces a renderer after three consecutive errors. Sustained slow frames reduce quality from high to balanced to low, then fall back to the built-in ring. Seven 30–60 second synthetic fixtures drive the dev lab and contract suite. Metrics come from rendered points and segments, including well clearance and hue bounds.
 
+## The 3D workshop
+
+`dist/workshop/bootstrap.js` may stand a WebGL room behind the workshop. The HTML controls remain the only source of state: the room measures them, places a model behind each and follows changes through a `MutationObserver`. It has no storage, network access or application state, and removing the `room3d` class restores the flat workshop. It draws only while the curtain is open. `finish.js` holds the drawing passes and `weather.js` the light, steam and idle motion; neither reads or writes application state.
+
 ## U2 event seam
 
 The shell accepts versioned realtime messages through a transport-independent client. The current mock event server acknowledges `ui.mic` pause/resume messages and can replay synthetic events; a later WebRTC data channel or WebSocket implements the same `connect`/`send` boundary. Subtitle text is applied with text nodes, candidate events add their visual bead before starting a purely visual spark, and a fully open curtain pauses the mic path within the same `apply()` frame.

@@ -300,7 +300,7 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
         group.add(sheet(w, h, scroller ? cutMaterial("paper", scroller) : m.paper, note ? 9 : 5));
         if (note) { const pin = mesh(new SphereGeometry(5.5, 18, 12), m.keyRed); pin.position.set(0, h / 2 - 9, 8); group.add(pin); }
         return group;
-      }, (i) => stand(i.object, b.cx, b.cy, note ? -4 : item.matches(".a") ? -8 : 0, b.angle));
+      }, (i) => { i.tall = h; stand(i.object, b.cx, b.cy, note ? -4 : item.matches(".a") ? -8 : 0, b.angle); });
     }
     for (const label of $$(TAGS).filter(visible)) {
       const b = boxOf(label), hot = !!label.closest('.bjar[aria-pressed="true"]'), w = Math.round(b.w), h = Math.round(b.h);
@@ -471,7 +471,10 @@ export async function openRoom({ back, canvas, reducedMotion = false, force = fa
       m.flame.rotation = -idle.gust * 0.55 + 0.03 * Math.sin(time * 3.1);
       for (const [element, item] of live) {
         if (item.made.flame || element.matches(".lamp")) item.object.rotation.z = idle.sway * 0.07;
-        else if (element.matches(".note")) item.object.rotation.x = -idle.gust * 0.10 * (1 + Math.sin(time * 13 + item.object.position.x));
+        else if (element.matches(".note")) {   // it hangs from its pin, so only the foot lifts and the top never sinks into the wall
+          const lift = idle.gust * 0.10 * (1 + Math.sin(time * 13 + item.object.position.x));
+          item.object.rotation.x = -lift; item.object.position.z = -4 + Math.sin(lift) * item.tall / 2;
+        }
         else if (item.object.userData.marbles) item.object.userData.marbles.forEach(({ ball, y }, i) => { ball.position.y = y + idle.bob * 1.8 * Math.sin(time * 1.1 + i * 1.9 + item.object.position.x); ball.rotation.z = idle.bob * time * 0.2; });
       }
       if (bank) for (const drawer of bank.userData.fronts) {

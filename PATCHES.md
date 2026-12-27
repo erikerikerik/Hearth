@@ -23,7 +23,7 @@ The live folder became a local Git repository on 2026-11-06. The recovered P002 
 | P015 `workshop-atmosphere` | Merged (PR #8) | Contrast measurements and Linux test results below | Film-style lighting, refracting glass, moonlight and small idle motion in the 3D workshop |
 | P016 `lasting-memory` | Merged (PRs #9 and #10) | Linux test results below | Learn the person over time: find old memories again when they matter and stop losing new ones |
 | P017 `changed-facts` | Merged (PRs #9 and #10) | Linux test results below | Go by what is true now when a new fact contradicts a saved one |
-| P018 `desktop-orb` | In review (branch `p018-desktop-orb`) | Linux test results below; the Mac app is not yet compiled or run on a Mac | Show Hearth as a small orb floating over the desktop, with a drop-down menu in place of the curtain |
+| P018 `desktop-orb` | In review (branch `p018-desktop-orb`) | Linux test results below; the Mac app builds and opens on a MacBook Air; not yet used by a person | Show Hearth as a small orb floating over the desktop, with a drop-down menu in place of the curtain |
 
 ## P003 repairs
 
@@ -298,6 +298,8 @@ The owner asked for the orb to float on the desktop with a drop-down menu instea
 
 Deviations from the UI handoff: a second front without the curtain, captions beside the orb rather than inside it, and a microphone that starts off.
 
-Not measured or proven: nothing here has been compiled or run on a Mac yet. That covers the floating window, clicks passing through, the microphone inside the app, full-screen apps, more than one display, battery use and voice-path latency.
+On a MacBook Air (M2, macOS 26.6.2) commit `5252f2b` built without errors or warnings, and the app's own check reported a visible, see-through window at floating level on every desktop, with the orb renderer loaded, a secure page, the microphone and audio worklet interfaces present, and the microphone paused. Voice and AI were off and nobody looked at or clicked it.
 
-Verification (Linux, synthetic data only): Python 232 tests, 230 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 31 checks, browser acceptance, the 3D workshop check and all 18 synthetic voice checks passed. The new `tests/orb_browser_check.py` drives the orb page with a synthetic microphone, voice and model: 27 checks passed. The Swift source was only checked for syntax.
+Not measured or proven: clicks passing through to other apps, dragging, the menu and workshop window inside the app, the microphone permission and real speech, full-screen apps, more than one display, battery use and voice-path latency.
+
+Verification (Linux, synthetic data only): Python 232 tests, 230 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 31 checks, browser acceptance, the 3D workshop check and all 18 synthetic voice checks passed. The new `tests/orb_browser_check.py` drives the orb page with a synthetic microphone, voice and model: 27 checks passed.

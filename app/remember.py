@@ -12,6 +12,8 @@ Rules kept here (each covered by test_remember.py):
   * "Forget that" deletes the most recently touched memory through the store's logged, scrubbed delete.
   * Every saved memory stays findable: the few that fit in a prompt are chosen by what she just said,
     then by how recently they came up. Nothing ages out on its own.
+  * A new fact is dropped as a repeat only when a saved memory already says all of it. When it says the
+    opposite ("no longer", "stopped"), it becomes the current one and the old one is shown as the past.
   * Extraction runs on the local model only (same loopback-only client as replies).
 """
 from __future__ import annotations
@@ -46,6 +48,7 @@ EXTRACT_SYSTEM = (
     "third person, for example: Dana, a coworker, often talks over her in meetings. "
     "Skip small talk, passing moods, anything you are guessing, medical or psychiatric labels, and anything "
     "about harming herself. Never write phone, account, ID or street-address details. "
+    "If something already known has changed, write how it is now in full, for example: She no longer lives with Sam. "
     "If nothing is worth keeping, answer []. Answer with JSON only: a list of objects "
     '{"category": "people|patterns|goals|moments|habits|threads", "text": "..."}.'
 )
@@ -54,7 +57,7 @@ MEMORY_HEADER = (
     "\n\nWHAT YOU REMEMBER ABOUT HER\n"
     "These are real notes from earlier conversations. Use them quietly, the way a friend who listens would: let one "
     "shape your reply only when it truly fits; never list them or announce that you remember. Items marked tentative "
-    "may be wrong, so hold them lightly. Each shows the month it last came up; if two disagree, trust the later one. If she says something that differs, trust her now. Never say that you cannot "
+    "may be wrong, so hold them lightly. Each shows the day it last came up; if two disagree, trust the later one. If she says something that differs, trust her now. Never say that you cannot "
     "remember past conversations or that each time starts fresh."
 )
 NOTHING_YET = "You have not learned anything lasting about her yet; you are still getting to know her."
@@ -73,17 +76,6 @@ NOTHING_TO_FORGET_REPLY = "There's nothing from today that I'm holding onto."
 
 def is_forget_request(text: str) -> bool:
     return bool(_FORGET.search(text.strip()))
-
-
-def _tokens(text: str) -> frozenset:
-    return frozenset(w for w in re.findall(r"[a-z']{3,}", text.lower()) if w not in _STOP)
-
-
-def similarity(a: str, b: str) -> float:
-    ta, tb = _tokens(a), _tokens(b)
-    if not ta or not tb:
-        return 0.0
-    return len(ta & tb) / len(ta | tb)
 
 
 # Words that say nothing about which memory is meant.
@@ -151,6 +143,45 @@ def find_related(rows: List[dict], said: str, before: str = "", limit: int = PRO
     return [row for _, _, row in scored[:limit]]
 
 
+# Wording that turns a fact around or ends it, reduced to what it means.
+_TURNS = (
+    ("not", re.compile(r"\b(?:no longer|not|never|cannot|no|without)\b|n['\u2019]t\b", re.I)),
+    ("stopped", re.compile(r"\b(?:stop(?:s|ped|ping)?|quit(?:s|ting)?|gave up|gives up|giving up)\b", re.I)),
+    ("past", re.compile(r"\b(?:used to|formerly|former|previously|ex)\b", re.I)),
+)
+_SAYS_NOTHING_NEW = re.compile(r"\b(?:any ?more|any longer|again|now|currently|these days|still)\b", re.I)
+_GLUE = frozenset(
+    "a an the she her hers herself is are was were be been being am has have had do does did doe and that this who which "
+    "in on at to of for with by about as it its often usually really very just also".split()
+)
+
+
+def _fact(text: str) -> tuple:
+    """(what a note is about, how it is turned around), for telling a repeat from a change."""
+    turns = frozenset(name for name, pattern in _TURNS if pattern.search(text))
+    plain = _SAYS_NOTHING_NEW.sub(" ", text)
+    for _, pattern in _TURNS:
+        plain = pattern.sub(" ", plain)
+    words = (re.sub(r"['\u2019]s$", "", w) for w in re.findall(r"\w+(?:['\u2019]\w+)?", plain.lower()))
+    return frozenset(_SAME.get(w) or _stem(w) for w in words if w not in _GLUE), turns
+
+
+def compare(saved: str, new: str) -> Optional[str]:
+    """"same": the saved note already says all of the new one. "changed": the new one turns it around.
+
+    None: they are about different things, or the new one has something the saved one lacks (another
+    name, place or number, or more detail). Those are kept side by side, because words alone cannot
+    tell "moved from Oslo to Boston" from "two friends who both play the violin".
+    """
+    (saved_words, saved_turns), (new_words, new_turns) = _fact(saved), _fact(new)
+    shared = saved_words & new_words
+    if not shared or len(shared) / len(saved_words | new_words) < 0.5:
+        return None
+    if saved_turns != new_turns:
+        return "changed" if saved_words <= new_words or new_words <= saved_words else None
+    return "same" if new_words <= saved_words else None
+
+
 def parse_extraction(raw: str) -> List[Dict[str, str]]:
     """Pull a validated list of {category, text} out of whatever the model wrote."""
     start, end = raw.find("["), raw.rfind("]")
@@ -199,10 +230,21 @@ class MemoryKeeper:
     def choose(self, said: str = "", before: str = "") -> List[dict]:
         """Which memories go into this prompt: what fits her words, then the newest, then the surest."""
         rows = self.store.memories_for_prompt()          # most recently mentioned first
-        solid = [r for r in rows if r["status"] in SOLID]
+        by_id = {r["id"]: r for r in rows}
+        newer = {old: r["id"] for r in rows for old in r["replaces"] if old in by_id}
+
+        def current(row: dict) -> dict:
+            while row["id"] in newer:                    # an outdated note stands for what replaced it
+                row = by_id[newer[row["id"]]]
+            return row
+
+        for row in rows:
+            row["was"] = next((by_id[old]["text"] for old in reversed(row["replaces"]) if old in by_id), None)
+        now = [r for r in rows if r["id"] not in newer]
+        solid = [r for r in now if r["status"] in SOLID]
         chosen: Dict[int, dict] = {}
         used = 0
-        for row in find_related(rows, said, before) + rows[:PROMPT_RECENT] + solid + rows:
+        for row in [current(r) for r in find_related(rows, said, before)] + now[:PROMPT_RECENT] + solid + now:
             if len(chosen) >= PROMPT_MAX_ITEMS:
                 break
             size = len(self._line(row)) + 1
@@ -214,8 +256,9 @@ class MemoryKeeper:
 
     @staticmethod
     def _line(row: dict) -> str:
-        month = time.strftime("%b %Y", time.localtime(row["last_seen_at"]))
-        return "- (%s%s, %s) %s" % (row["category"], "" if row["status"] in SOLID else ", tentative", month, row["text"])
+        day = time.strftime("%d %b %Y", time.localtime(row["last_seen_at"]))
+        was = " (Before this changed: %s)" % row["was"] if row["was"] else ""
+        return "- (%s%s, %s) %s%s" % (row["category"], "" if row["status"] in SOLID else ", tentative", day, row["text"], was)
 
     def prompt_block(self, said: str = "", before: str = "") -> str:
         rows = self.choose(said, before)
@@ -232,9 +275,11 @@ class MemoryKeeper:
         if not said or self.llm_settings is None:
             return []
         existing = self.store.memories_for_prompt()
-        related = find_related(existing, " ".join(said), limit=KNOWN_FOR_EXTRACTION)
+        outdated = {old for r in existing for old in r["replaces"]}
+        current = [r for r in existing if r["id"] not in outdated]      # the model must not echo a fact that has changed
+        related = find_related(current, " ".join(said), limit=KNOWN_FOR_EXTRACTION)
         ids = {r["id"] for r in related}
-        known = [r["text"] for r in (related + [r for r in existing if r["id"] not in ids])[:KNOWN_FOR_EXTRACTION]]
+        known = [r["text"] for r in (related + [r for r in current if r["id"] not in ids])[:KNOWN_FOR_EXTRACTION]]
         user = "Already known:\n" + ("\n".join("- " + k for k in known) or "(nothing yet)") + "\n\nShe said:\n" + "\n".join(said)
         messages = [{"role": "system", "content": EXTRACT_SYSTEM}, {"role": "user", "content": user}]
         try:
@@ -246,20 +291,21 @@ class MemoryKeeper:
             return []
         changes: List[Change] = []
         for item in parse_extraction(raw):
-            match = max(existing, key=lambda r: similarity(r["text"], item["text"]), default=None)
-            if match is not None and similarity(match["text"], item["text"]) < 0.55:
-                match = None
-            if match is not None:
-                updated = self.store.reinforce_memory(match["id"])
-                if updated:
-                    self.last_touched = updated["id"]
-                    changes.append(Change("reinforced", updated["id"], updated["category"], updated["status"], updated["text"]))
-                continue
-            row = self.store.add_memory(item["category"], item["text"], "candidate",
-                                        {"source": "conversation", "session": session_tag, "extracted_at": self.clock()})
-            existing.insert(0, row)
+            verdicts = [(compare(r["text"], item["text"]), r) for r in existing]
+            same = next((r for verdict, r in verdicts if verdict == "same"), None)
+            changed = [r["id"] for verdict, r in verdicts if verdict == "changed"]
+            if same is not None:
+                row = self.store.reinforce_memory(same["id"])
+                if row is None:
+                    continue
+            else:
+                row = self.store.add_memory(item["category"], item["text"], "candidate",
+                                            {"source": "conversation", "session": session_tag, "extracted_at": self.clock()})
+                existing.insert(0, row)
+            if changed:
+                self.store.replace_memories(row["id"], changed)
             self.last_touched = row["id"]
-            changes.append(Change("new", row["id"], row["category"], row["status"], row["text"]))
+            changes.append(Change("new" if same is None else "reinforced", row["id"], row["category"], row["status"], row["text"]))
         return changes
 
     # ----- forget -----

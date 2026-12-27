@@ -218,12 +218,37 @@ class Store:
         """
         with self._lock:
             rows = self._conn.execute(
-                "SELECT id,category,text,status,COALESCE(last_seen_at,created_at) AS last_seen_at "
+                "SELECT id,category,text,status,COALESCE(last_seen_at,created_at) AS last_seen_at,"
+                "COALESCE(json_extract(provenance_json,'$.replaces'),'[]') AS replaces "
                 "FROM memories WHERE status!='retired' "
                 "AND COALESCE(json_extract(provenance_json,'$.source'),'')!='synthetic-fixture' "
                 "ORDER BY COALESCE(last_seen_at,created_at) DESC, id DESC"
             ).fetchall()
-        return [dict(row) for row in rows]
+        return [dict(row, replaces=json.loads(row["replaces"])) for row in rows]
+
+    def replace_memories(self, memory_id: int, older_ids):
+        """Record that one memory says how things are now and the older ones say how they were.
+
+        Only ids are written, into the newer memory's provenance. The older memories stay on the shelf,
+        and count as current again if the newer one is deleted.
+        """
+        with self._lock, self._conn:
+            self._make_current(memory_id)
+            row = self._conn.execute("SELECT provenance_json FROM memories WHERE id=?", (memory_id,)).fetchone()
+            if row:
+                provenance = json.loads(row["provenance_json"])
+                provenance["replaces"] = sorted(set(provenance.get("replaces", [])) | (set(older_ids) - {memory_id}))
+                self._conn.execute("UPDATE memories SET provenance_json=? WHERE id=?", (json.dumps(provenance), memory_id))
+
+    def _make_current(self, memory_id: int):
+        """No other memory replaces this one any more. Call inside a transaction."""
+        for row in self._conn.execute(
+            "SELECT id,provenance_json FROM memories WHERE json_extract(provenance_json,'$.replaces') IS NOT NULL"
+        ).fetchall():
+            provenance = json.loads(row["provenance_json"])
+            if memory_id in provenance["replaces"]:
+                provenance["replaces"].remove(memory_id)
+                self._conn.execute("UPDATE memories SET provenance_json=? WHERE id=?", (json.dumps(provenance), row["id"]))
 
     def reinforce_memory(self, memory_id: int):
         """A candidate that comes up again becomes reinforced; anything she already kept keeps its status.
@@ -236,6 +261,7 @@ class Store:
                 return None
             status = "reinforced" if row["status"] == "candidate" else row["status"]
             self._conn.execute("UPDATE memories SET status=?,last_seen_at=? WHERE id=?", (status, time.time(), memory_id))
+            self._make_current(memory_id)
             result = dict(row)
             result["status"] = status
             return result
@@ -249,6 +275,7 @@ class Store:
                 return None
             new_status = "confirmed" if row["status"] in {"candidate", "reinforced", "corrected"} else row["status"]
             self._conn.execute("UPDATE memories SET status=? WHERE id=?", (new_status, memory_id))
+            self._make_current(memory_id)           # she says it is right, so nothing overrules it
             result = dict(row)
             result["status"] = new_status
             return result
@@ -269,6 +296,8 @@ class Store:
             )
             if cursor.rowcount == 0:
                 return None
+            if "text" in clean:
+                self._make_current(memory_id)
             row = self._conn.execute(
                 "SELECT id,category,text,status FROM memories WHERE id=?", (memory_id,)
             ).fetchone()
@@ -283,6 +312,7 @@ class Store:
             if not found:
                 return False
             self._conn.execute("DELETE FROM memories WHERE id=?", (memory_id,))
+            self._make_current(memory_id)           # leave no reference to a deleted memory
             self._log_delete("memory", str(memory_id), reason)
         self._scrub()
         return True

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0-rc1+p017 — when life changes
+
+- Hearth no longer throws away news that contradicts an older memory. If it knew "She lives with Sam" and hears that she no longer does, it goes by what is true now.
+- The older memory stays on the shelf for her to let go or keep. Pressing "That's right" on it, or correcting it, makes it current again.
+
 ## 1.3.0-rc1+p016 — memory that lasts
 
 - Hearth looks through everything it has saved when you speak and brings back what fits, however old it is.

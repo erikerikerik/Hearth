@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from app.companion import LlmSettings
 from app.remember import (FORGOT_REPLY, NOTHING_TO_FORGET_REPLY, PROMPT_MAX_CHARS, PROMPT_MAX_ITEMS, MemoryKeeper,
-                          find_related, is_forget_request, lookup_terms, parse_extraction, similarity)
+                          find_related, is_forget_request, lookup_terms, parse_extraction, compare)
 from app.store import Store
 from test_voice import FakeEngine, Harness, silence, tone
 
@@ -50,9 +50,26 @@ class ParsingTests(unittest.TestCase):
         items = [{"category": "habits", "text": "Walks every morning before work %d" % i} for i in range(5)]
         self.assertEqual(len(parse_extraction(json.dumps(items))), 2)
 
-    def test_similarity(self):
-        self.assertGreater(similarity("Dana, a coworker, often talks over her in meetings.", "Her coworker Dana talks over her in meetings"), 0.55)
-        self.assertLess(similarity("She walks every morning", "Her manager schedules Thursday meetings"), 0.3)
+    def test_repeats_changes_and_different_facts(self):
+        for saved, new, verdict in (
+            ("Dana, a coworker, often talks over her in meetings.", "Her coworker Dana talks over her in meetings", "same"),
+            ("She lives with Sam in Boston.", "She lives with Sam.", "same"),
+            ("She doesn't live with Sam.", "She no longer lives with Sam.", "same"),
+            ("She lives with Sam.", "She no longer lives with Sam.", "changed"),
+            ("She lives with Sam.", "She doesn\u2019t live with Sam anymore.", "changed"),
+            ("She no longer lives with Sam.", "She lives with Sam again.", "changed"),
+            ("She is training for a marathon in spring.", "She stopped training for a marathon in spring.", "changed"),
+            ("Her mother Ruth is in the hospital.", "Her mother Ruth is not in the hospital.", "changed"),
+            ("She used to paint every weekend.", "She paints every weekend.", "changed"),
+            ("Her sister Maya lives in Oslo.", "Her sister Maya lives in Boston.", None),
+            ("She has 2 cats at home.", "She has 3 cats at home.", None),
+            ("She likes her job.", "She wants a job.", None),
+            ("Her friend Maya plays violin in the orchestra.", "Her friend Theo plays violin in the orchestra.", None),
+            ("Her friend Maya plays violin in the orchestra.", "Her friend Theo no longer plays violin in the orchestra.", None),
+            ("She lives with Sam.", "She lives with Sam in Boston.", None),
+            ("She walks every morning.", "Her manager schedules Thursday meetings.", None),
+        ):
+            self.assertEqual(compare(saved, new), verdict, (saved, new))
 
     def test_forget_phrases(self):
         for yes in ("Forget that.", "please forget it", "Can you forget what I just said?", "Okay, don't remember that.", "delete this"):
@@ -79,7 +96,7 @@ class StoreAndKeeperTests(unittest.TestCase):
         block = keeper.prompt_block()
         self.assertNotIn("Seeded fixture", block)
         self.assertNotIn("cigars", block)
-        self.assertRegex(block, r"\(habits, tentative, \w{3} \d{4}\) Walks every morning")
+        self.assertRegex(block, r"\(habits, tentative, \d\d \w{3} \d{4}\) Walks every morning")
 
     def test_empty_memory_never_claims_amnesia(self):
         block = MemoryKeeper(self.store, SETTINGS).prompt_block()
@@ -240,9 +257,87 @@ class LastingMemoryTests(unittest.TestCase):
         store = Store(path, SYNTH, [], {})
         try:
             self.assertEqual(store.memories_for_prompt(), [{"id": 9, "category": "people", "text": "Her sister Wren moved to Oslo.",
-                                                            "status": "confirmed", "last_seen_at": 1234.5}])
+                                                            "status": "confirmed", "last_seen_at": 1234.5, "replaces": []}])
         finally:
             store.close()
+
+
+class ChangedFactTests(unittest.TestCase):
+    """Life changes. What is true now is what gets used, and nothing she confirmed is destroyed by a guess."""
+
+    OLD, NEW = "She lives with Sam.", "She no longer lives with Sam."
+
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.store = make_store(self.tmp.name)
+        self.keeper = MemoryKeeper(self.store, SETTINGS)
+        self.old = self.store.add_memory("people", self.OLD, "confirmed", {"source": "conversation"})
+
+    def tearDown(self):
+        self.store.close()
+        self.tmp.cleanup()
+
+    def learn(self, text):
+        self.keeper.llm_call = llm_with([{"category": "people", "text": text}])
+        return self.keeper.extract_and_store(["synthetic words"], "c")[0]
+
+    def notes(self, said="Sam called"):
+        return [l.split(") ", 1)[1] for l in self.keeper.prompt_block(said).splitlines() if l.startswith("- ")]
+
+    def test_the_change_is_saved_and_used_as_how_things_are_now(self):
+        change = self.learn(self.NEW)
+        self.assertEqual((change.op, change.status), ("new", "candidate"))
+        self.assertEqual(self.notes(), [self.NEW + " (Before this changed: " + self.OLD + ")"])
+        self.assertEqual(self.store._conn.execute("SELECT status FROM memories WHERE id=?", (self.old["id"],)).fetchone()[0], "confirmed")
+        prov = self.store._conn.execute("SELECT provenance_json FROM memories WHERE id=?", (change.id,)).fetchone()[0]
+        self.assertEqual(json.loads(prov)["replaces"], [self.old["id"]])
+        self.assertNotIn("Sam", prov)                    # ids only, so there is no copy to clean up
+
+    def test_a_new_place_or_name_is_kept_beside_the_old_one(self):
+        self.store.add_memory("people", "Her sister Maya lives in Oslo.", "confirmed", {"source": "conversation"})
+        self.learn("Her sister Maya lives in Boston.")
+        self.assertEqual(len([n for n in self.notes("Maya called") if "Maya" in n]), 2)
+
+    def test_changing_back(self):
+        self.learn(self.NEW)
+        back = self.learn("She lives with Sam again.")
+        self.assertEqual((back.op, back.id), ("reinforced", self.old["id"]))
+        self.assertEqual(self.notes(), [self.OLD + " (Before this changed: " + self.NEW + ")"])
+        self.learn(self.NEW)
+        self.assertTrue(self.notes()[0].startswith(self.NEW))
+        self.assertEqual(len(self.notes()), 1)
+
+    def test_forgetting_the_change_brings_the_old_memory_back(self):
+        self.learn(self.NEW)
+        self.keeper.forget_last()
+        self.assertEqual(self.notes(), [self.OLD])
+
+    def test_deleting_the_old_memory_leaves_no_trace_of_it(self):
+        change = self.learn(self.NEW)
+        self.store.delete_memory(self.old["id"])
+        self.assertEqual(self.notes(), [self.NEW])
+        prov = self.store._conn.execute("SELECT provenance_json FROM memories WHERE id=?", (change.id,)).fetchone()[0]
+        self.assertEqual(json.loads(prov)["replaces"], [])
+
+    def test_her_word_on_the_shelf_wins(self):
+        for act in (lambda: self.store.keep_memory(self.old["id"]),
+                    lambda: self.store.update_memory(self.old["id"], {"text": "She lives with Sam most weeks."})):
+            self.learn(self.NEW)
+            self.assertEqual(len(self.notes()), 1)
+            act()
+            self.assertEqual(len(self.notes()), 2)
+
+    def test_the_model_is_not_reminded_of_the_outdated_fact(self):
+        self.learn(self.NEW)
+        seen = []
+
+        def llm(base_url, model, messages, **kwargs):
+            seen.append(messages[1]["content"])
+            yield "[]"
+        self.keeper.llm_call = llm
+        self.keeper.extract_and_store(["Sam called"], "c")
+        self.assertIn("- " + self.NEW, seen[0])
+        self.assertNotIn("- " + self.OLD, seen[0])
 
 
 class VoiceMemoryTests(unittest.IsolatedAsyncioTestCase):

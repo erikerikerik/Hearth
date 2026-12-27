@@ -825,6 +825,9 @@ body:has(#front.open) .mic-chip{left:auto;right:18px;transform:none;top:16px}
 .vchips button{background:linear-gradient(180deg,#54391d,#48311a)}.vchips i{color:#f6e8c8}.vchips button[aria-checked=true] i{color:#2a1804}
 .keybtn{color:#1c1005}
 @media (max-width:820px){#cDir .tag{left:32%}}
+/* the workshop in its own window */
+.own #rail,.own .mic-chip{display:none}
+.own #back{padding-top:18px}
 </style>
 <link rel="stylesheet" href="/workshop/room.css">
 </head>
@@ -854,7 +857,7 @@ body:has(#front.open) .mic-chip{left:auto;right:18px;transform:none;top:16px}
           <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="16" cy="23" r="11" fill="none" stroke="#c9a35b" stroke-width="4"/><path d="M26 23h18M38 23v8M32 23v6" stroke="#c9a35b" stroke-width="4" stroke-linecap="round"/></svg>
           <p>The shelf holds what she has told me. Turn the key to look inside.</p>
           <button class="keybtn" id="unlock">Turn the key</button>
-          <span class="mono">Stays open for ten minutes, or until the curtain closes</span>
+          <span class="mono">Stays open for ten minutes, or until <span class="closes">the curtain</span> closes</span>
         </div>
       </div>
       <div class="station">
@@ -1447,7 +1450,9 @@ function drawOrb(dt){
 
 /* ================= curtain ================= */
 var front=$('#front'), fcEl=$('#fc'), back=$('#back'), rail=$('#rail');
-var LIP=58, pos=0, anim=0, H=innerHeight, curtainWasOpen=false, lastMicPauseSent=false, lastFull=false;
+var OWN=new URLSearchParams(location.search).get('workshop')==='1';   /* the workshop in a window of its own, opened from the floating orb: no curtain, and the microphone stays off */
+if(OWN){document.documentElement.classList.add('own');$$('.closes').forEach(function(n){n.textContent='this window'})}
+var LIP=OWN?0:58, pos=0, anim=0, H=innerHeight, curtainWasOpen=false, lastMicPauseSent=false, lastFull=false;
 function maxOpen(){return innerHeight-LIP}
 function benchDetent(){var b=$('.bench'),top=b?back.clientHeight-(back.scrollHeight-(b.getBoundingClientRect().top+back.scrollTop)):0;return top>0?clamp(Math.round(innerHeight-top+8),Math.round(innerHeight*.3),Math.round(innerHeight*.45)):Math.round(innerHeight*.34)}
 function detents(){var m=maxOpen();return NARROW.matches?[0,m]:[0,benchDetent(),m]}
@@ -1520,9 +1525,9 @@ function nearest(v,vel){
     if(e.key==='ArrowUp'){var ds=detents(),n=ds.filter(function(x){return x>pos+4})[0];if(n!=null)glide(n);e.preventDefault()}
     if(e.key==='ArrowDown'){var ds2=detents().filter(function(x){return x<pos-4});glide(ds2.length?ds2[ds2.length-1]:0);e.preventDefault()}
   });
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&pos>0)glide(0)});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&pos>0&&!OWN)glide(0)});
 })();
-function layout(){var ds=detents();if(pos>0)pos=nearest(pos,0);apply()}
+function layout(){if(OWN)pos=maxOpen();else if(pos>0)pos=nearest(pos,0);apply()}
 NARROW.addEventListener('change',layout);
 
 /* ================= captions / status ================= */

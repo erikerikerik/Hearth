@@ -1,6 +1,6 @@
 # Hearth patch ledger
 
-Current build: **`1.3.0-rc1+p017`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
+Current build: **`1.3.0-rc1+p018`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
 
 The live folder became a local Git repository on 2026-11-06. The recovered P002 state is commit `9e7fbb9b49d6`. Runtime databases, model environments and other private/generated data are ignored. The public remote is `https://github.com/erikerikerik/Hearth`.
 
@@ -19,10 +19,11 @@ The live folder became a local Git repository on 2026-11-06. The recovered P002 
 | P011 `one-window-setup` | Merged (PR #4) | Install, password and uninstall verified on a Mac mini; window fixes and Run/Stop need a second Mac run | One double-click window with Install, Run and Uninstall for non-technical people, with no Homebrew, admin rights or terminal |
 | P012 `visual-craft` | Merged (PR #5) | Linux test results below | Clear the haze over the workshop, stop panels cutting off their contents, one type family, larger paged captions, plainer wording and a confirm step before a memory is let go |
 | P013 `contrast` | Merged (PR #6) | Contrast measurements and Linux test results below | Push the background back so the words and controls people use stand out |
-| P014 `workshop-3d` | In review (branch `p014-workshop-3d`) | Contrast measurements and Linux test results below | Build the back of house as a modelled, textured and lit 3D room behind the existing controls |
-| P015 `workshop-atmosphere` | In review (branch `p014-workshop-3d`, on top of P014) | Contrast measurements and Linux test results below | Film-style lighting, refracting glass, moonlight and small idle motion in the 3D workshop |
-| P016 `lasting-memory` | In review (branch `p016-lasting-memory`, on top of P015) | Linux test results below | Learn the person over time: find old memories again when they matter and stop losing new ones |
-| P017 `changed-facts` | In review (branch `p016-lasting-memory`, on top of P016) | Linux test results below | Go by what is true now when a new fact contradicts a saved one |
+| P014 `workshop-3d` | Merged (PR #8) | Contrast measurements and Linux test results below | Build the back of house as a modelled, textured and lit 3D room behind the existing controls |
+| P015 `workshop-atmosphere` | Merged (PR #8) | Contrast measurements and Linux test results below | Film-style lighting, refracting glass, moonlight and small idle motion in the 3D workshop |
+| P016 `lasting-memory` | Merged (PRs #9 and #10) | Linux test results below | Learn the person over time: find old memories again when they matter and stop losing new ones |
+| P017 `changed-facts` | Merged (PRs #9 and #10) | Linux test results below | Go by what is true now when a new fact contradicts a saved one |
+| P018 `desktop-orb` | In review (branch `p018-desktop-orb`) | Linux test results below; the Mac app is not yet compiled or run on a Mac | Show Hearth as a small orb floating over the desktop, with a drop-down menu in place of the curtain |
 
 ## P003 repairs
 
@@ -282,3 +283,21 @@ Known limits: a new name, place or number is kept beside the old note, with the 
 Not measured: whether the real model writes changes down reliably, and reply time on a Mac.
 
 Verification (Linux, synthetic data only): Python 222 tests, 220 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 27 checks, browser acceptance and all 18 synthetic voice checks passed. All ten made-up changes are now kept.
+
+## P018 an orb on the desktop
+
+The owner asked for the orb to float on the desktop with a drop-down menu instead of the curtain, and chose to keep the 3D workshop, opened from that menu. This is a second front beside the page in Brave, which is unchanged.
+
+- **The page** (`dist/float/`, served at `/float/`) reuses the orb renderer, the voice loop and the existing API. Its background is see-through. `float-core.js` holds the placement and wording rules without browser APIs.
+- **The Mac app** (`installer/orb/HearthOrb.swift`) is one see-through window over the screen. The page reports where it has drawn something, and clicks everywhere else go to the app underneath. It watches where the pointer is, never keys or other apps' contents. Web content is limited to `http://127.0.0.1:4173`, the microphone to the orb page, and the camera is always refused. It keeps the sign-in in memory only and saves the orb's place and the words switch.
+- **Built on the person's own Mac** by `scripts/build_orb.sh` with Apple's Command Line Tools, into `runtime/orb/`, which Uninstall removes. Nothing is downloaded by the script. If the tools are missing, the setup window asks before opening Apple's installer.
+- **Microphone.** It starts off, unlike the page in Brave, because a desktop orb is there all day. It is also off while the workshop window is open.
+- **Memory.** Signing in only to talk locks the shelf again at once. "What I remember" asks for the password, and closing the menu locks it.
+- **Staying signed in.** `POST /api/session/keep` (session and CSRF token required) renews the 30-minute sign-in every five minutes, only while the orb's microphone is on. It does not extend the shelf. The page in Brave does not use it, and by reading the code a talk there still ends 30 minutes after sign-in.
+- **Workshop window.** `/?workshop=1` opens the same page on the workshop, with no curtain and no microphone.
+
+Deviations from the UI handoff: a second front without the curtain, captions beside the orb rather than inside it, and a microphone that starts off.
+
+Not measured or proven: nothing here has been compiled or run on a Mac yet. That covers the floating window, clicks passing through, the microphone inside the app, full-screen apps, more than one display, battery use and voice-path latency.
+
+Verification (Linux, synthetic data only): Python 232 tests, 230 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 31 checks, browser acceptance, the 3D workshop check and all 18 synthetic voice checks passed. The new `tests/orb_browser_check.py` drives the orb page with a synthetic microphone, voice and model: 27 checks passed. The Swift source was only checked for syntax.

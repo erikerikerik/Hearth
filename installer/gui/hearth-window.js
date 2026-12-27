@@ -1,4 +1,4 @@
-// Hearth's setup window: three big green buttons (Install, Run, Uninstall) and a "Forgot password?" link.
+// Hearth's setup window: big green buttons (Install, Run, Float on my desktop, Uninstall) and a "Forgot password?" link.
 // Run by Hearth.command with:  osascript -l JavaScript installer/gui/hearth-window.js <hearth folder>
 // Plain AppKit through JavaScript for Automation, so nothing needs compiling, signing or installing.
 // Every real step is done by Hearth.command <step> --gui. This window only starts it and shows progress.
@@ -58,7 +58,7 @@ function run(argv) {
   }
 
   // ---------- window ----------
-  const W = 520, H = 470;
+  const W = 520, H = 542;
   const win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(
     $.NSMakeRect(0, 0, W, H), K.titled | K.closable | K.miniaturizable, K.buffered, false);
   win.title = "Hearth";
@@ -85,6 +85,7 @@ function run(argv) {
     methods: {
       "install:": { types: ["void", ["id"]], implementation: function () { start("install"); } },
       "runStop:": { types: ["void", ["id"]], implementation: function () { if (taskKind === "run" && task && task.isRunning) stopHearth(); else start("run"); } },
+      "orb:": { types: ["void", ["id"]], implementation: function () { if (taskKind === "orb" && task && task.isRunning) stopHearth(); else start("orb"); } },
       "uninstall:": { types: ["void", ["id"]], implementation: function () { start("uninstall"); } },
       "password:": { types: ["void", ["id"]], implementation: function () { start("password"); } },
       "details:": { types: ["void", ["id"]], implementation: function () { if (logPath) $.NSWorkspace.sharedWorkspace.openFile(logPath); } },
@@ -121,8 +122,9 @@ function run(argv) {
 
   label("Hearth", 0, H - 78, W, 44, serif(34, true), C.ink);
   const subtitle = label("A companion that lives only on this Mac.", 30, H - 104, W - 60, 22, serif(15, false), C.dim);
-  const bInstall = bigButton("Install", 278, "install:");
-  const bRun = bigButton("Run", 206, "runStop:");
+  const bInstall = bigButton("Install", 350, "install:");
+  const bRun = bigButton("Run", 278, "runStop:");
+  const bOrb = bigButton("Float on my desktop", 206, "orb:");
   const bUninstall = bigButton("Uninstall", 134, "uninstall:");
   const headline = label("", 30, 76, W - 60, 44, serif(16, true), C.ink);
   const detail = label("", 30, 46, W - 60, 32, $.NSFont.monospacedSystemFontOfSizeWeight(11, 0), C.dim);
@@ -143,7 +145,7 @@ function run(argv) {
     task.standardOutput = out; task.standardError = out;
     task.standardInput = $.NSFileHandle.fileHandleWithNullDevice;
     taskKind = kind; busy = true; details.hidden = false;
-    headline.stringValue = { install: "Installing…", run: "Starting Hearth…", uninstall: "Uninstall", password: "New password" }[kind];
+    headline.stringValue = { install: "Installing…", run: "Starting Hearth…", orb: "Starting Hearth…", uninstall: "Uninstall", password: "New password" }[kind];
     detail.stringValue = "";
     task.launch;
     refresh();
@@ -168,11 +170,15 @@ function run(argv) {
       headline.stringValue = "Hearth is running in Brave.";
       detail.stringValue = "Keep this window open while you use Hearth. Press Stop when you are done.";
     }
+    if (taskKind === "orb" && task.isRunning && /is ready|already running/.test(l.all)) {
+      headline.stringValue = "Hearth is floating on your desktop.";
+      detail.stringValue = "Click the orb for its menu. Keep this window open; you can minimize it.";
+    }
     if (!task.isRunning) {
       const ok = task.terminationStatus === 0, kind = taskKind;
       task = null; taskKind = ""; busy = false; hearthUp = false;
       if (kind === "run" && ok && /already running/.test(l.all)) { headline.stringValue = "Hearth is already open in Brave."; detail.stringValue = ""; }
-      else if (kind === "run") { headline.stringValue = ok ? "Hearth has stopped." : (l.step ? l.step.replace(/^\w+: /, "") : "Hearth could not start."); detail.stringValue = ok ? "" : "Press “Show details” to see why."; }
+      else if (kind === "run" || (kind === "orb" && /Starting Hearth/.test(l.all))) { headline.stringValue = ok ? "Hearth has stopped." : (l.step ? l.step.replace(/^\w+: /, "") : "Hearth could not start."); detail.stringValue = ok ? "" : "Press “Show details” to see why."; }
       else if (!ok) { detail.stringValue = "Something went wrong. Press “Show details” to see why."; }
       else if (kind === "install") { detail.stringValue = ""; }
       refresh();
@@ -180,10 +186,11 @@ function run(argv) {
   }
   function refresh() {
     const s = busy ? null : status();
-    const runningHere = taskKind === "run";
+    const runningHere = taskKind === "run", floating = taskKind === "orb";
     if (busy) {
       bInstall.set("Install", C.green, false);
       bRun.set(runningHere ? "Stop" : "Run", runningHere ? C.red : C.green, runningHere);
+      bOrb.set(floating ? "Stop" : "Float on my desktop", floating ? C.red : C.green, floating);
       bUninstall.set("Uninstall", C.green, false);
       forgot.enabled = false;
       return;
@@ -191,6 +198,7 @@ function run(argv) {
     forgot.enabled = true;
     bInstall.set(s.installed ? "Update" : "Install", C.green, !s.running);
     bRun.set("Run", C.green, s.installed || s.running);
+    bOrb.set("Float on my desktop", C.green, s.installed && !s.running);
     bUninstall.set("Uninstall", C.green, !s.running);
     forgot.hidden = !s.installed;
     if (!ObjC.unwrap(headline.stringValue)) { // unwrap: the bridged NSString's length is not a JS number

@@ -1,0 +1,61 @@
+/* The floating orb. The window behind this page is see-through, so everything here carries its own solid ground
+   and stays readable over any wallpaper or app. */
+:root{color-scheme:dark;--ink:#1d120a;--paper:#f8ecd4;--paper2:#d9c8a6;--brass:#d6ae63;--gold:#f0bd62;--line:#5b4226;
+  --serif:Charter,'Bitstream Charter','Charis SIL','Iowan Old Style',Palatino,Georgia,serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+body{color:var(--paper);font:16px/1.4 var(--serif);-webkit-user-select:none;user-select:none;cursor:default}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;text-align:left;cursor:default}
+:focus-visible{outline:3px solid #ffc46b;outline-offset:2px}
+#micIndicator{display:none}
+
+#dock{position:absolute;width:112px;height:112px;z-index:2;touch-action:none}
+#dock::before{content:"";position:absolute;inset:3px;border-radius:50%;background:radial-gradient(circle at 42% 38%,#4b1040,#22081f 62%,#0d0410);
+  box-shadow:0 0 0 1.5px rgba(255,255,255,.28),0 0 0 4px rgba(10,3,12,.5),0 10px 26px rgba(0,0,0,.55)}
+/* Drawn at twice the size and halved, so the threads stay fine on a small orb. */
+#orbWrap{position:absolute;left:50%;top:50%;width:264px;height:264px;transform:translate(-50%,-50%) scale(.5);pointer-events:none}
+#orb{width:100%;height:100%;display:block}
+#dock.off #orbWrap{filter:grayscale(1) brightness(.62)}
+#dock.off::before{background:radial-gradient(circle at 42% 38%,#34302f,#141111)}
+#dock.think::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:3px solid transparent;border-top-color:#ffe0a0;animation:turn 1.4s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+#face{position:absolute;inset:0;border-radius:50%}
+#badge{position:absolute;right:0;bottom:0;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#a6e88c;color:#0c2205;box-shadow:0 0 0 3px #120812}
+#badge svg{width:20px;height:20px}#badge .slash{display:none}
+.off #badge{background:#ffb59f;color:#4a0d00}.off #badge .slash{display:inline}
+.wait #badge{background:#ffd98a;color:#3a2300}
+
+.panel{position:absolute;z-index:3;background:var(--ink);border:1.5px solid var(--brass);border-radius:16px;box-shadow:0 0 0 4px rgba(10,5,2,.45),0 18px 44px rgba(0,0,0,.55)}
+#menu{width:348px;padding:8px;max-height:calc(100vh - 24px);overflow:auto}
+#say{width:404px;padding:15px 20px 17px}
+#say p{margin:0}#sayYou{font-size:15px;color:var(--paper2);margin-bottom:7px}#sayHearth{font-size:21px;line-height:1.36;color:#fff6e4}
+
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:6px 12px;border-radius:9px;font-size:18px}
+button.row:hover{background:#3a2513}
+.row>span:first-child{flex:1}.row small{display:block;font-size:14px;line-height:1.25;color:var(--paper2)}
+.sw{flex:none;width:52px;height:30px;border-radius:15px;background:#5c5047;position:relative}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff}
+[aria-checked=true]>.sw{background:#e79a33}[aria-checked=true]>.sw::after{left:25px}
+hr{border:0;border-top:1px solid var(--line);margin:6px 12px}
+h2{margin:8px 12px 4px;font-size:15px;color:var(--brass)}
+#menu p{margin:6px 12px;font-size:16px}#menu p.err{color:#ffb59f}#menu p.err:empty{display:none}
+.sl{display:grid;grid-template-columns:82px 1fr 28px;gap:12px;align-items:center;padding:0 12px;height:34px}
+.sl output{text-align:right;font-weight:700}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;margin:0;background:none;--v:50%}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--c) var(--v),#59422b var(--v))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-6px;border-radius:50%;background:#fff3d6;box-shadow:0 0 0 2px var(--ink)}
+.voices{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;padding:2px 12px 8px}
+.voices button{height:36px;border-radius:8px;background:#3a2716;text-align:center;font-size:15px}
+.voices [aria-checked=true]{background:var(--gold);color:#20120a;font-weight:700}
+.foot{display:flex;justify-content:space-between;align-items:center;padding:4px 12px 6px;font-size:14px;color:var(--paper2)}
+.foot button{padding:8px 0;font-size:16px;color:var(--paper)}
+.chev{color:var(--brass);font-size:22px;line-height:1}
+.note{margin:6px 12px;padding:10px 12px;border-radius:6px;background:#f3e3c0;color:#25160b;overflow-wrap:anywhere}
+.note small{display:block;font-size:13px;color:#5d4426}
+.notes{max-height:min(350px,50vh);overflow:auto}
+form{padding:4px 12px 8px}
+form input{display:block;width:100%;height:42px;padding:0 12px;border-radius:9px;border:1.5px solid var(--brass);background:#fff6e2;color:#20120a;font-size:17px}
+.key{display:block;width:100%;height:44px;margin-top:10px;border-radius:9px;background:var(--gold);color:#20120a;text-align:center;font-weight:700;font-size:17px}
+.key:disabled{opacity:.6}
+@media (prefers-reduced-motion:reduce){#dock.think::after{animation:none}}

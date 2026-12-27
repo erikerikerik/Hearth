@@ -4,7 +4,7 @@
 # Double-click this file in Finder. A small Hearth window opens with three green buttons:
 # Install, Run and Uninstall. (The first time, macOS may ask you to allow it; see START-HERE.md.)
 #
-# From a Terminal the same steps are:  ./Hearth.command install | run | password | status | uninstall
+# From a Terminal the same steps are:  ./Hearth.command install | run | orb | password | status | uninstall
 #
 # The internet is used only by Install, after you agree: a private copy of Python if this Mac
 # has none new enough, Python packages, and the local models. Running Hearth is fully offline on
@@ -163,6 +163,24 @@ do_run() {
   exec /bin/bash "$ROOT/scripts/launch_testbed.sh"
 }
 
+# The same Hearth, shown as a small orb that floats over the desktop. It has a window of its own, so Brave is not needed.
+do_orb() {
+  need_mac
+  installed || die "Hearth is not installed yet. Please press Install first."
+  other_running && die "Another copy of Hearth is already open, from a different folder. Close that one first (press Stop in its window, or restart the Mac), then try again."
+  running && die "Hearth is already open in Brave. Press Stop first, then open the orb."
+  if ! /bin/bash "$ROOT/scripts/build_orb.sh" --can; then
+    if confirm "The floating orb is put together on this Mac, which needs Apple's free Command Line Tools. Apple's own installer will open and download them. When it finishes, press Float on my desktop again." "Get Apple's tools"; then
+      /usr/bin/xcode-select --install >/dev/null 2>&1 || true
+      step "Waiting for Apple's tools. When they are installed, press Float on my desktop again."
+    else step "Cancelled. Nothing was changed."; fi
+    return 0
+  fi
+  if ! has_password; then set_password || die "Hearth needs a password before it can start."; fi
+  step "Starting Hearth. The first start can take a minute…"
+  HEARTH_FRONT=orb exec /bin/bash "$ROOT/scripts/launch_testbed.sh"
+}
+
 do_password() {
   need_mac
   confirm "Choose a new Hearth password? Everything Hearth remembers is kept; only the password changes." "Choose new password" || return 0
@@ -241,9 +259,10 @@ case "$ACTION" in
   window) if is_mac_arm; then open_window; else do_status; die "Hearth needs a Mac with Apple silicon (M1 or newer)."; fi ;;
   install) do_install ;;
   run|launch) do_run ;;
+  orb|float) do_orb ;;
   password) do_password ;;
   status) do_status ;;
   uninstall) do_uninstall ;;
   -h|--help|help) /usr/bin/sed -n '2,11p' "$0" | /usr/bin/sed 's/^# \{0,1\}//' ;;
-  *) die "Unknown step '$ACTION'. Use install, run, password, status or uninstall." ;;
+  *) die "Unknown step '$ACTION'. Use install, run, orb, password, status or uninstall." ;;
 esac

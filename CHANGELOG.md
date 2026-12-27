@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0-rc1+p018 — an orb on the desktop
+
+- A new button, **Float on my desktop**, shows Hearth as a small orb that stays above your other windows. Drag it anywhere.
+- The microphone starts off. Click the small microphone on the orb to switch it on or off; green means it can hear you.
+- Click the orb for a menu: microphone, words, how Hearth talks, its voice, what it remembers, and the workshop in a window of its own.
+- While the orb's microphone is on, Hearth no longer signs you out after 30 minutes.
+- The orb and curtain in Brave work as before.
+
 ## 1.3.0-rc1+p017 — when life changes
 
 - Hearth no longer throws away news that contradicts an older memory. If it knew "She lives with Sam" and hears that she no longer does, it goes by what is true now.

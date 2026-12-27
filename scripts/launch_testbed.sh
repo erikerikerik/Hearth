@@ -5,6 +5,7 @@
 #   Brave -> 127.0.0.1:4173 -> local Whisper/Kokoro + 127.0.0.1:8081 Gemma
 #
 # The launcher never downloads models, writes the password to disk, or exposes a LAN port.
+# With HEARTH_FRONT=orb it opens the floating desktop orb instead of Brave, and stops when the orb quits.
 # Press Control-C in its dedicated Terminal window to stop every process it started.
 set -Eeuo pipefail
 
@@ -15,8 +16,12 @@ DATA="$ROOT/runtime/testbed"
 LOGS="$ROOT/runtime/testbed-logs"
 LLM_URL="http://127.0.0.1:8081/v1/models"
 APP_URL="http://127.0.0.1:4173"
+FRONT="${HEARTH_FRONT:-brave}"
+ORB_APP="$ROOT/runtime/orb/Hearth.app"
+ORB_OPENED=0
 LLM_PID=""
 APP_PID=""
+ORB_PID=""
 
 say() { printf '%s\n' "$*"; }
 fail() { printf '\nHearth could not start: %s\n' "$*" >&2; exit 1; }
@@ -28,15 +33,26 @@ require_local_install() {
   [ -x "$PYTHON" ] || fail "missing .venv-ai. Run: bash scripts/install_models.sh"
   "$PYTHON" -c "import fastapi, uvicorn, argon2" >/dev/null 2>&1 \
     || fail "Hearth's server packages are missing from .venv-ai. Run: .venv-ai/bin/python -m pip install -r requirements.txt"
-  [ -x "$BRAVE" ] || fail "Brave is not installed in /Applications"
+  [ "$FRONT" = orb ] || [ -x "$BRAVE" ] || fail "Brave is not installed in /Applications"
   [ -x "$ROOT/scripts/run_llm.sh" ] || fail "scripts/run_llm.sh is missing or not executable"
   [ -f "$ROOT/run_dev.py" ] || fail "run_dev.py is missing"
+}
+
+open_front() {
+  if [ "$FRONT" = orb ]; then
+    /usr/bin/open -W "$ORB_APP" --args --url "$APP_URL" &   # -W lasts as long as the orb does
+    ORB_PID=$!
+    ORB_OPENED=1
+  else
+    /usr/bin/open -a "Brave Browser" "$APP_URL"
+  fi
 }
 
 cleanup() {
   trap - EXIT INT TERM HUP
   say ""
   say "Stopping the Hearth processes started by this launcher…"
+  [ "$ORB_OPENED" = 1 ] && /usr/bin/pkill -f "$ORB_APP/Contents/MacOS/HearthOrb" 2>/dev/null || true
   [ -n "$APP_PID" ] && /bin/kill "$APP_PID" 2>/dev/null || true
   [ -n "$LLM_PID" ] && /bin/kill "$LLM_PID" 2>/dev/null || true
   [ -n "$APP_PID" ] && wait "$APP_PID" 2>/dev/null || true
@@ -47,6 +63,10 @@ trap cleanup EXIT INT TERM HUP
 
 require_local_install
 
+if [ "$FRONT" = orb ]; then
+  /bin/bash "$ROOT/scripts/build_orb.sh" >/dev/null || fail "the floating orb could not be built"
+fi
+
 if [ "${1:-}" = "--check" ]; then
   "$PYTHON" -c 'import argon2, fastapi, uvicorn, websockets' || fail "the Hearth Python environment is incomplete"
   "$PYTHON" -c 'import mlx, mlx_lm, mlx_audio, mlx_whisper' || fail "the local MLX packages are incomplete"
@@ -56,8 +76,8 @@ if [ "${1:-}" = "--check" ]; then
 fi
 
 if http_ok "$APP_URL/healthz"; then
-  say "Hearth is already running at $APP_URL. Opening it in Brave."
-  /usr/bin/open -a "Brave Browser" "$APP_URL"
+  say "Hearth is already running at $APP_URL. Opening it."
+  open_front
   trap - EXIT INT TERM HUP
   exit 0
 fi
@@ -124,6 +144,11 @@ say "Hearth $BUILD_ID is ready and 100% local on this Mac."
 say "Data: $DATA"
 say "Logs: $LOGS"
 say "Press Control-C here once to stop Hearth and the model server."
-/usr/bin/open -a "Brave Browser" "$APP_URL"
+open_front
 
+# Stop when the server ends, or when the person quits the orb.
+while /bin/kill -0 "$APP_PID" 2>/dev/null; do
+  if [ "$FRONT" = orb ] && ! /bin/kill -0 "$ORB_PID" 2>/dev/null; then say "The orb was closed."; exit 0; fi
+  /bin/sleep 1
+done
 wait "$APP_PID"

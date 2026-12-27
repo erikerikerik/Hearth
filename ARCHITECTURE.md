@@ -32,6 +32,10 @@ The controller replaces a renderer after three consecutive errors. Sustained slo
 
 `dist/workshop/bootstrap.js` may stand a WebGL room behind the workshop. The HTML controls remain the only source of state: the room measures them, places a model behind each and follows changes through a `MutationObserver`. It has no storage, network access or application state, and removing the `room3d` class restores the flat workshop. It draws only while the curtain is open. `finish.js` holds the drawing passes and `weather.js` the light, steam and idle motion; neither reads or writes application state.
 
+## The desktop orb
+
+`dist/float/` is a second front: an orb, a menu and captions on a see-through page, using the same renderer contract, voice loop and API as `dist/index.html`. `installer/orb/HearthOrb.swift` shows it in a floating macOS window. The two talk through one message handler: the page sends `regions`, `dragging`, `moved`, `words`, `workshop` and `quit`; the app calls `hearthOrb.clickedElsewhere()` and `hearthOrb.workshop(open)`. The page also runs in a plain browser, and any other shell can replace the app by keeping those messages.
+
 ## U2 event seam
 
 The shell accepts versioned realtime messages through a transport-independent client. The current mock event server acknowledges `ui.mic` pause/resume messages and can replay synthetic events; a later WebRTC data channel or WebSocket implements the same `connect`/`send` boundary. Subtitle text is applied with text nodes, candidate events add their visual bead before starting a purely visual spark, and a fully open curtain pauses the mic path within the same `apply()` frame.

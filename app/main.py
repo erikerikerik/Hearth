@@ -35,7 +35,7 @@ from .llm import stream_chat
 
 
 VERSION = "1.3.0-rc1"
-PATCH_LEVEL = 17
+PATCH_LEVEL = 18
 BUILD_ID = f"{VERSION}+p{PATCH_LEVEL:03d}"
 _AUTO_VOICE_ENGINE = object()
 UI_CONTRACT_MAJOR = 1
@@ -445,6 +445,17 @@ def create_app(
                 "shelf_unlocked": session.shelf_unlocked_until > now,
             }
 
+    def set_session_cookie(response: Response, session_id: str) -> None:
+        response.set_cookie(
+            SESSION_COOKIE,
+            session_id,
+            max_age=SESSION_TTL_SECONDS,
+            httponly=True,
+            secure=runtime.cookie_secure,
+            samesite="strict",
+            path="/",
+        )
+
     @app.post("/api/auth/login")
     def login(body: LoginRequest, request: Request, response: Response):
         now = time.time()
@@ -470,16 +481,14 @@ def create_app(
                 expires_at=now + SESSION_TTL_SECONDS,
                 shelf_unlocked_until=now + REAUTH_TTL_SECONDS,
             )
-        response.set_cookie(
-            SESSION_COOKIE,
-            session_id,
-            max_age=SESSION_TTL_SECONDS,
-            httponly=True,
-            secure=runtime.cookie_secure,
-            samesite="strict",
-            path="/",
-        )
+        set_session_cookie(response, session_id)
         return {"authenticated": True, "csrf_token": csrf, "shelf_unlocked": True}
+
+    @app.post("/api/session/keep")
+    def keep_session(response: Response, session: Session = Depends(require_csrf), hearth_session: Optional[str] = Cookie(default=None)):
+        # require_session has already moved the server's expiry; the browser's cookie has its own clock and needs the same.
+        set_session_cookie(response, hearth_session or "")
+        return {"authenticated": True}
 
     @app.post("/api/auth/reauthenticate")
     def reauthenticate(body: ReauthenticateRequest, session: Session = Depends(require_csrf)):

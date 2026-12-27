@@ -23,6 +23,6 @@ async function start() {
 if (back && app) {
   let begun = false;
   const begin = () => { if (!begun) { begun = true; start(); } };
-  setTimeout(begin, 2500);
+  setTimeout(begin, root.classList.contains("own") ? 0 : 2500);
   document.querySelector("#rail")?.addEventListener("pointerenter", begin, { once: true });
 }

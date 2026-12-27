@@ -70,9 +70,23 @@ try {
   assert.ok(orbMetrics.frameP95Ms < 24, `orb frame p95 ${orbMetrics.frameP95Ms.toFixed(2)} ms exceeds fallback threshold`);
   assert.deepEqual(foreignRequests, []);
 
+  // The 3D workshop is decoration behind real controls: it must settle on a mode, stay out of the accessibility tree and rest while the curtain is down.
+  await page.waitForFunction(() => document.documentElement.dataset.workshop, null, { timeout: 60_000 });
+  const workshop = await page.getAttribute("html", "data-workshop");
+  process.stdout.write(`workshop: ${workshop}\n`);
+  const roomFrames = () => page.evaluate(() => window.hearthRoom.stats().frames);
+  if (workshop === "room3d") {
+    assert.equal(await page.locator("#room").getAttribute("aria-hidden"), "true");
+    await page.waitForTimeout(200);
+    const resting = await roomFrames();
+    await page.waitForTimeout(500);
+    assert.equal(await roomFrames(), resting, "the 3D room must not draw while the curtain is down");
+  } else assert.equal(await page.locator("#back.room3d").count(), 0);
+
   await page.getByRole("button", { name: /Backstage/ }).click();
   await page.waitForTimeout(900);
   assert.equal(await page.locator("#back").getAttribute("inert"), null);
+  if (workshop === "room3d") assert.ok(await roomFrames() > 0);
   assert.equal(await page.locator("#front").getAttribute("inert"), null);
   assert.equal(await page.locator("#tabMore").isVisible(), true);
   await page.locator("#tabMore").click();

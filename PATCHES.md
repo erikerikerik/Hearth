@@ -1,6 +1,6 @@
 # Hearth patch ledger
 
-Current build: **`1.3.0-rc1+p013`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
+Current build: **`1.3.0-rc1+p015`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
 
 The live folder became a local Git repository on 2026-11-06. The recovered P002 state is commit `9e7fbb9b49d6`. Runtime databases, model environments and other private/generated data are ignored. The public remote is `https://github.com/erikerikerik/Hearth`.
 
@@ -18,7 +18,9 @@ The live folder became a local Git repository on 2026-11-06. The recovered P002 
 | P010 `gui-polish` | Merged (PR #3) | Linux test results and before/after screenshots below | Visual polish pass over every surface, inline memory correction and narrow-screen repairs, with behaviour and ids unchanged |
 | P011 `one-window-setup` | Merged (PR #4) | Install, password and uninstall verified on a Mac mini; window fixes and Run/Stop need a second Mac run | One double-click window with Install, Run and Uninstall for non-technical people, with no Homebrew, admin rights or terminal |
 | P012 `visual-craft` | Merged (PR #5) | Linux test results below | Clear the haze over the workshop, stop panels cutting off their contents, one type family, larger paged captions, plainer wording and a confirm step before a memory is let go |
-| P013 `contrast` | In review (branch `p013-contrast`) | Contrast measurements and Linux test results below | Push the background back so the words and controls people use stand out |
+| P013 `contrast` | Merged (PR #6) | Contrast measurements and Linux test results below | Push the background back so the words and controls people use stand out |
+| P014 `workshop-3d` | In review (branch `p014-workshop-3d`) | Contrast measurements and Linux test results below | Build the back of house as a modelled, textured and lit 3D room behind the existing controls |
+| P015 `workshop-atmosphere` | In review (branch `p014-workshop-3d`, on top of P014) | Contrast measurements and Linux test results below | Film-style lighting, refracting glass, moonlight and small idle motion in the 3D workshop |
 
 ## P003 repairs
 
@@ -212,3 +214,37 @@ Measured from painted pixels in headless Chromium at 1440x900 and 390x844, P012 
 Deviation from the UI handoff: the room and stations are darker than its walnut background.
 
 Verification (Linux, synthetic data only): Python 201 tests, 199 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 27 checks, browser acceptance and all 18 synthetic voice checks passed. Not yet run in Brave or seen on the Mac.
+
+## P014 the workshop in 3D
+
+- The back of house is a modelled room: a jar alcove with a cupboard of drawers below, an arched lantern niche, an engraved brass plate and one long bench with a vial rack, meshed gears, a gauge and a flask. A tambour front covers the jar shelf until the key turns.
+- `dist/workshop/` holds it: `bootstrap.js` decides, `room.js` places and lights things, `models.js` builds them, `materials.js` surfaces them, `room.css` clears the flat paint away. The HTML controls are unchanged and still own every action, focus and label; the canvas is `aria-hidden`.
+- Textures are painted by `scripts/make_workshop_textures.py` from seeded noise, so there is no third-party artwork. three.js 0.188.0 is vendored and trimmed by `scripts/vendor_three.sh`. Nothing is fetched from the network.
+- The flat workshop stays as the fallback. It is used when WebGL is missing, drawn in software, lost, or too slow after the resolution has been lowered. `?room=flat` and `?room=3d` override the choice.
+- The room draws nothing while the curtain is down, and about 20 frames a second when only candles and dust move, to leave the GPU to the voice path. Reduced motion turns off dust, flicker and parallax.
+- The gears now mesh: turning Direct or Challenge turns both wheels, and a dial on each hub shows its own value.
+
+Deviations from the UI handoff: the workshop is a perspective room instead of flat panels, the gears are arranged so their teeth meet, and the small idle gear is gone.
+
+Measured from painted pixels at 1440x900 over 82 pieces of text: median contrast 9.7:1. Against the darkest or brightest patch behind each one, the lowest readable text is 5.8:1 (lantern names); brass nameplates and keys start at 6.1:1. P013's flat workshop had a higher median of 11.5:1, because dark letters on brass replace pale letters on black.
+
+Not measured: frame rate, voice-path latency and battery use on a Mac. Everything here was drawn in software on Linux, so smoothness on a real graphics chip is still unknown.
+
+Verification (Linux, synthetic data only): Python 201 tests, 199 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 27 checks passed. Browser acceptance passed on the flat fallback, and the new `tests/workshop_room.mjs` passed on the 3D room with software drawing. The 18 synthetic voice checks were not rerun. Not yet seen on a Mac. Phone layouts were not reviewed: the owner has said Hearth is for computers only.
+
+## P015 atmosphere, materials and idle motion
+
+- Surfaces: `scripts/make_workshop_textures.py` now paints walnut at 2048 px and brass at 1024 px, each with colour, normal and roughness maps, plus hammered iron, cork, creased paper and a fingerprint map for glass and varnish. Turned parts are unwrapped around the lathe (`wrap()`), and edge wear and dust are written into vertex colours. Still seeded noise, no third-party artwork, about 2.4 MB in total.
+- `dist/workshop/finish.js` draws the room in high dynamic range, then adds contact shadows from depth, bloom, light hanging in the air, a slight softening of the far wall and the final grade. The glass uses real transmission with a refractive index and a little dispersion.
+- `dist/workshop/weather.js` draws the moonlit window (glazing bars, swaying branches, passing cloud), steam, and the idle moments. After 20 quiet seconds with the curtain open one of four starts now and then: draught, moth, drawer, gear tick. After 60 seconds the light dips by up to 12% and fireflies appear.
+- Idle motion never carries or changes information. The needles and levels stay where the controls put them, and a wheel that ticks moves exactly one tooth so the train looks the same afterwards. Pointer, keyboard, scroll or focus ends it. Reduced motion turns it all off.
+- The room gives up transmission and contact shadows first when frames are slow, then resolution, then steps aside for the flat workshop as before. It also caps itself at about 4.6 million pixels.
+- The candle, books and bottles are ornaments. They are placed only where the bench is empty.
+
+Deviations from the UI handoff: the workshop is lit by moonlight as well as lamps, has ornaments that are not controls, and moves slightly when idle.
+
+Measured from painted pixels at 1440x900 with the shelf open: the median contrast is 9.0:1 (P014 measured 9.7:1) and the lowest typical value for a visible piece of text is 5.6:1 (the small line on the voice keys). Moonlight and lamplight vary behind the words, so the worst patch behind a word drops to about 4.0:1 (a lantern name and the "Her Voice" plate). At 1280x720 the median is 9.3:1.
+
+Not measured: frame rate, voice-path latency and battery use on a Mac. This patch asks more of the graphics chip than P014 did, and everything here was drawn in software on Linux.
+
+Verification (Linux, synthetic data only): Python 201 tests, 199 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 27 checks passed. Browser acceptance passed on the flat fallback. `tests/workshop_room.mjs` passed on the 3D room with software drawing and now also covers idle motion, reduced motion and the lighter drawing path. The 18 synthetic voice checks were not rerun. Not yet seen on a Mac.

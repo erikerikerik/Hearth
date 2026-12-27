@@ -1,0 +1,104 @@
+/* The workshop when the 3D room stands behind it. Everything is scoped to .room3d, so without the class the flat look is untouched.
+   The room paints wood, glass, brass and paper; the page paints only words, focus rings and small marks. */
+#room{position:absolute;inset:0;width:100%;height:100%;display:block}
+.room3d{--dark:#120901;--dark-2:#4a3216}
+#back.room3d{background:none}
+.room3d .bgcog,.room3d .web,.room3d .mote,.room3d .ringstain,.room3d .jars::after,.room3d .station::before,.room3d .station::after,.room3d .bk-top>.station:nth-child(2)::after,
+.room3d .bead::before,.room3d .vial .bub,.room3d .note::before{display:none}
+#back.room3d::after{display:none}
+.room3d .station{background:none;border-color:transparent;box-shadow:none}
+.room3d .station>*{text-shadow:0 1px 2px #000,0 0 10px rgba(0,0,0,.75)}
+
+/* brass nameplates */
+.room3d .station h2,.room3d .station h3{padding:2px 0 0 14px;margin:0 0 14px;font-size:19px;letter-spacing:.05em;font-weight:600;color:var(--dark);text-shadow:0 1px 0 rgba(255,240,200,.55);gap:7px 28px}
+.room3d .station small{font-weight:400;color:var(--ink-2);font-size:15px;text-shadow:0 1px 2px #000,0 0 10px #000}
+
+/* jars */
+.room3d .lid,.room3d .vial .cork{visibility:hidden}
+.room3d .jars{margin-top:14px}
+.room3d .glass,.room3d .bjar .glass,.room3d .bjar[aria-pressed=true] .glass{border-color:transparent;background:none;box-shadow:none;transform:none}
+.room3d .glass::before,.room3d .glass::after,.room3d .glass .bead{visibility:hidden}
+.room3d .bjar .nm,.room3d .bjar[aria-pressed=true] .nm{background:none;box-shadow:none;color:var(--dark);text-shadow:none;font-weight:600;margin-top:4px}
+.room3d .bjar .nm::before{display:none}
+.room3d .bjar .ct{margin-top:3px;color:var(--ink-1)}
+.room3d .bjar{background:none}
+
+/* memories are cards */
+.room3d .memlist{gap:10px}
+.room3d .mrow,.room3d .mrow:hover{background:none;border-color:transparent;box-shadow:none;text-shadow:none}
+.room3d .mrow .tx{color:var(--dark)}.room3d .mrow .st{color:var(--dark-2)}
+.room3d .mrow.parting .st{color:#7a1f0e;font-weight:600}
+.room3d .mrow .bead.candidate{background:none;border-color:#6b4a1c}
+
+/* buttons: the room draws the key, the page writes on it */
+.room3d .mrow button,.room3d .mrow button[data-a],.room3d .lcard .cyc,.room3d .reset,.room3d .addnote,.room3d .hear,.room3d .lnav,.room3d .vchips button,.room3d .plate .melt,.room3d .keybtn,
+.room3d .mrow button:hover,.room3d .mrow button[data-a]:hover,.room3d .lcard .cyc:hover,.room3d .reset:hover,.room3d .addnote:hover,.room3d .hear:hover,.room3d .lnav:hover,.room3d .vchips button:hover,.room3d .plate .melt:hover,.room3d .keybtn:hover,
+.room3d .vchips button[aria-checked=true],.room3d .plate .melt.pending{background:none;border-color:transparent;box-shadow:none;filter:none;transition:none;transform:none}
+.room3d .lcard .cyc,.room3d .reset,.room3d .addnote,.room3d .hear,.room3d .lnav,.room3d .vchips button,.room3d .keybtn,.room3d .lcard .cyc:hover,.room3d .reset:hover,.room3d .addnote:hover,.room3d .hear:hover,.room3d .lnav:hover,.room3d .vchips button:hover,.room3d .keybtn:hover{color:var(--dark);text-shadow:0 1px 0 rgba(255,240,200,.45);font-weight:600}
+.room3d .vchips i,.room3d .vchips button[aria-checked=true] i{color:#33200c;font-weight:400}
+.room3d .mrow button,.room3d .mrow button[data-a],.room3d .mrow button[data-a]:hover,.room3d .plate .melt,.room3d .plate .melt:hover{color:#fff3da;text-shadow:0 1px 1px rgba(0,0,0,.6)}
+.room3d .plate .melt.pending{color:var(--dark);text-shadow:none}
+.room3d .slip{background:rgba(12,7,3,.45)}
+.room3d .slip:hover{background:rgba(60,38,18,.6)}
+
+/* lantern niche */
+.room3d .lport{border-color:transparent;background:none;box-shadow:none;height:206px}
+.room3d .lcard{transform:none;padding-top:6px}
+.room3d .lcard .lamp.big{width:62px;height:88px}
+.room3d .lamp svg,.room3d .flask svg,.room3d .cog svg,.room3d .gauge svg,.room3d #gate svg{opacity:0}
+.room3d .note{background:none;box-shadow:none;text-shadow:none;color:#2b1a08}
+.room3d .note:hover{box-shadow:none}
+.room3d .noteboard{padding-top:14px}
+
+/* the privacy plate is engraved */
+.room3d .plate{padding:24px 28px 26px}
+.room3d .plate>*,.room3d .plate h2,.room3d .plate .row,.room3d .plate .row span:last-child{color:#1a0e05;text-shadow:0 1px 0 rgba(255,242,205,.6)}
+.room3d .plate h2{padding:0;margin:0 0 8px;justify-content:center;font-size:17px}
+.room3d .plate .big{font-weight:600}
+.room3d .plate .row{border-top-color:rgba(40,22,6,.5);font-weight:600;font-size:15px}
+.room3d .plate .lock{filter:none}
+
+/* bench */
+.room3d .vial .tube,.room3d .vial:hover .tube,.room3d .vial:focus-visible .tube{width:44px;border-color:transparent;background:none;overflow:visible}
+.room3d .vial{width:88px}
+.room3d .vials{gap:0;justify-content:space-evenly;padding-top:14px}
+.room3d .vial .tube::after{display:none}
+.room3d .vial .tube::before{right:3px;top:12px;bottom:22px;opacity:.8}
+.room3d .vial .liq{background:none}.room3d .vial .liq::after{display:none}
+.room3d .vial .tag,.room3d .cog .tag,.room3d .gauge span{color:var(--dark);text-shadow:none;font-weight:600;padding:3px 9px 4px;white-space:nowrap}
+.room3d .vial .tag{margin-top:9px;padding:3px 9px 4px;font-size:15px;line-height:1.15}
+.room3d .vial .tag b,.room3d .cog .tag b{color:#5a2c0a;font-weight:600}.room3d .cog .tag b{display:inline}
+.room3d .cog .tag{display:flex;gap:6px;align-items:baseline;margin-top:5px}
+.room3d #cDir .tag{left:36%}.room3d #cCha .tag{left:56%}
+.room3d .cogs{container-type:size;--u:min(.2380cqw,.4651cqh)}
+.room3d .cog::after{display:none}
+.room3d #cDir{--cs:calc(140*var(--u))!important;left:calc(4*var(--u))!important;top:calc(2*var(--u))!important}
+/* 14 and 10 teeth of the same size: centres 104.6 apart, so the teeth meet */
+.room3d #cCha{--cs:calc(100*var(--u))!important;left:calc(121*var(--u))!important;top:calc(62*var(--u))!important}
+.room3d #cPace{--cs:calc(120*var(--u))!important;left:calc(214*var(--u))!important;top:calc(2*var(--u))!important}
+.room3d #cIdle{display:none}
+.room3d .gauge{width:calc(96*var(--u));left:calc(330*var(--u));right:auto;top:calc(12*var(--u));bottom:auto}
+.room3d .gauge span{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:7px;font-size:14px;line-height:1.15;white-space:normal;width:86px}
+.room3d .cogcap{bottom:3%!important;color:var(--ink-1)}
+.room3d .bridge{color:#ffd28a;left:2%!important;bottom:-4px!important}
+.room3d .try .a{background:none;border-color:transparent;color:var(--dark);text-shadow:none;padding:10px 16px}
+.room3d .try .a.pulse{animation:none}
+.room3d .try .q{color:var(--ink-1)}
+
+.room3d .mixer h3{padding-right:150px}
+/* locked: a closed tambour front */
+.room3d .gate{top:68px;background:none;backdrop-filter:none}
+.room3d .gate p{color:#fff6e2;text-shadow:0 1px 3px #000,0 0 14px #000}
+.room3d #gate[hidden]~*,.room3d .station:has(#gate[hidden]) .jars,.room3d .station:has(#gate[hidden]) .jarhead,.room3d .station:has(#gate[hidden]) .memlist,.room3d .station:has(#gate[hidden]) .legend{animation:reveal .9s both}
+.room3d .station:has(#gate:not([hidden])) :is(.jars,.jarhead,.memlist,.legend){opacity:0}
+@keyframes reveal{0%,45%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.room3d .station :is(.jars,.jarhead,.memlist,.legend){animation:none!important}}
+@media (min-width:821px) and (max-height:820px){.room3d .bench{flex-basis:326px}.room3d .try .a{font-size:15px;line-height:1.32;padding:7px 14px}.room3d .station h2,.room3d .station h3{margin-bottom:10px}}
+@media (max-width:820px){
+  .room3d .jars{gap:28px 6px}
+  .room3d .cogs{flex:none;height:240px}
+  .room3d .vial{width:76px}
+}
+
+/* moonlight falls across these words, so they are set brighter than on the flat workshop */
+.room3d .legend,.room3d .legend span{color:var(--ink-1)}

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0-rc1+p015 — moonlight, and a room that breathes
+
+- Moonlight falls through a tall window you never see, with branches swaying across it. Shafts of it hang in the air, a candle burns on the bench and the flask steams.
+- Glass bends what stands behind it. Wood has worn edges, brass has tarnish, and there are fingerprints on the jars.
+- Leave the workshop alone for a while and small things happen: a draught bends the flames, a moth finds the lantern, a drawer slides open, the gears tick on, fireflies come out. Touch anything and it settles.
+- With reduced motion switched on, none of that moves.
+
+## 1.3.0-rc1+p014 — the workshop, built in 3D
+
+- The back of house is now a real room: wood, brass, glass and paper, lit by a warm lamp and by the lanterns themselves.
+- The jar shelf rolls open when the key turns. Liquid pours, gears mesh and dials move as the controls change.
+- Every control works as before, by mouse or keyboard. Computers that can't draw 3D well keep the flat workshop.
+
 ## 1.3.0-rc1+p013 — stronger contrast
 
 - Much stronger contrast: the room is darker, and buttons, words, jars and gears stand clearly in front of it.

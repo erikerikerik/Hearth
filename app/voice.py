@@ -36,6 +36,9 @@ FRAME_SAMPLES = 320                      # 20 ms
 FRAME_BYTES = FRAME_SAMPLES * 2
 MAX_UTTERANCE_SECONDS = 30
 MAX_HISTORY_TURNS = 4
+MEMORY_BATCH = 3                         # how many things she said go into one request for notes
+MEMORY_BACKLOG = 6                       # this many waiting: write at the next free moment, quiet or not
+MEMORY_WAITING_MAX = 24                  # held in memory only while the local model is unreachable
 _HAS_WORD = re.compile(r"[A-Za-z0-9]")
 # Whisper tends to invent these on near-silence; a bare one of them is treated as noise.
 _NOISE_PHRASES = {"you", "thank you", "thanks for watching", "bye", "the end", "thank you for watching"}
@@ -253,8 +256,11 @@ class VoiceSession:
         self._playback_done: Optional[asyncio.Event] = None
         self._deaf_until = 0.0
         self._last_ts = 0.0
-        self._pending_memory: List[str] = []
+        self._pending_memory: List[Tuple[float, str]] = []      # (when, what she said); never on disk
         self._memory_task: Optional[asyncio.Task] = None
+        self._memory_due = 0.0
+        self._memory_closing = False
+        self._memory_lock = asyncio.Lock()      # held while notes are being written
 
     # ----- events to the browser -----
     def _ts(self) -> float:
@@ -319,21 +325,35 @@ class VoiceSession:
 
     # ----- notes for later (runs only after a quiet moment) -----
     def _schedule_memory(self) -> None:
-        if self._memory_task and not self._memory_task.done():
-            self._memory_task.cancel()
-        self._memory_task = asyncio.create_task(self._memory_after_quiet())
+        self._memory_due = time.monotonic() + self.memory_delay
+        if self._memory_task is None or self._memory_task.done():
+            self._memory_task = asyncio.create_task(self._memory_worker())
 
-    async def _memory_after_quiet(self) -> None:
-        await asyncio.sleep(self.memory_delay)
-        while self.busy:
-            await asyncio.sleep(0.5)
-        await self._write_memories()
+    async def _memory_worker(self) -> None:
+        """Write everything that is waiting, a few at a time, in quiet moments."""
+        while self._pending_memory:
+            while not self._memory_closing:
+                wait = 0.0 if len(self._pending_memory) >= MEMORY_BACKLOG else self._memory_due - time.monotonic()
+                if self.busy:
+                    wait = max(wait, 0.5)
+                if wait <= 0:
+                    break
+                await asyncio.sleep(min(wait, 0.5))
+            if not await self._write_memories():
+                return                          # the model is down: keep the words and try after the next turn
 
-    async def _write_memories(self) -> None:
-        if not self._pending_memory or self.memory is None:
-            return
-        said, self._pending_memory = self._pending_memory[-3:], []
-        changes = await asyncio.to_thread(self.memory.extract_and_store, said, self.session_tag)
+    async def _write_memories(self) -> bool:
+        async with self._memory_lock:
+            said = self._pending_memory[:MEMORY_BATCH]
+            if not said or self.memory is None:
+                return True
+            del self._pending_memory[:len(said)]
+            melted = self.memory.store.melt_state()["completed_at"] or 0.0
+            said = [item for item in said if item[0] > melted]      # a melt also covers words still waiting
+            changes = await asyncio.to_thread(self.memory.extract_and_store, [text for _, text in said], self.session_tag)
+            if self.memory.failed:
+                self._pending_memory[:0] = said
+                return False
         unlocked = self.shelf_unlocked()
         for change in changes:
             text = change.text if unlocked else ""     # a locked shelf never receives memory text
@@ -344,13 +364,28 @@ class VoiceSession:
                     await self.event("memory.updated", id=str(change.id), status=change.status, text=text)
             except Exception:
                 break
+        return True
+
+    async def _forget_last(self) -> Tuple[bool, Optional[int]]:
+        """(something was forgotten, id of the saved memory that was deleted if there was one).
+
+        "That" is the last thing she said. If it has not been written down yet it is simply dropped;
+        otherwise the memory touched most recently is deleted.
+        """
+        async with self._memory_lock:            # let a note that is being written land first
+            if self._pending_memory:
+                self._pending_memory.pop()
+                return True, None
+            removed = await asyncio.to_thread(self.memory.forget_last)
+            return removed is not None, removed
 
     async def flush_memory(self) -> None:
         """Called when the connection ends: write whatever is still pending."""
-        if self._memory_task and not self._memory_task.done():
-            self._memory_task.cancel()
+        self._memory_closing = True
         try:
-            await self._write_memories()
+            if self._memory_task is None or self._memory_task.done():
+                self._memory_task = asyncio.create_task(self._memory_worker())
+            await self._memory_task
         except Exception:
             pass
 
@@ -401,10 +436,10 @@ class VoiceSession:
             await self.event("transcript.partial", turn_id=turn_id, role="user", text=text)
             sources = set()
             if self.memory and is_forget_request(text) and decide(text).risk_level == "ordinary":
-                removed = await asyncio.to_thread(self.memory.forget_last)
+                forgot, removed = await self._forget_last()
                 if removed is not None:
                     await self.event("memory.removed", id=str(removed))
-                sentences = iter([("memory", FORGOT_REPLY if removed is not None else NOTHING_TO_FORGET_REPLY)])
+                sentences = iter([("memory", FORGOT_REPLY if forgot else NOTHING_TO_FORGET_REPLY)])
             else:
                 if self.day_mode is not None and decide(text).risk_level == "ordinary":
                     asked = detect_mode_request(text)
@@ -419,7 +454,8 @@ class VoiceSession:
                 if settings is not None:
                     settings = with_style(settings, style)
                     if self.memory is not None:
-                        settings = dc_replace(settings, system_prompt=settings.system_prompt + self.memory.prompt_block())
+                        before = self.history[-1]["user"] if self.history else ""
+                        settings = dc_replace(settings, system_prompt=settings.system_prompt + self.memory.prompt_block(text, before))
                 sentences = stream_reply(text, list(self.history), settings, self.llm_call, style.max_sentences)
             delivered: List[str] = []
             self._playback_done = asyncio.Event()
@@ -446,7 +482,8 @@ class VoiceSession:
                 await self.event("assistant.delivered", turn_id=turn_id, text_so_far=" ".join(delivered), final=False)
             if delivered:
                 if self.memory is not None and sources == {"model"}:   # never from crisis, fallback or forget turns
-                    self._pending_memory.append(text)
+                    self._pending_memory.append((time.time(), text))
+                    del self._pending_memory[:-MEMORY_WAITING_MAX]
                     self._schedule_memory()
                 self.history.append({"user": text, "assistant": " ".join(delivered)})
                 del self.history[:-MAX_HISTORY_TURNS]

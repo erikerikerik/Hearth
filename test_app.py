@@ -223,7 +223,7 @@ class HearthAuthenticatedApiTests(unittest.TestCase):
         rows = self.client.app.state.runtime.store._conn.execute(
             "SELECT version FROM schema_migrations ORDER BY version"
         ).fetchall()
-        self.assertEqual([row[0] for row in rows], [1, 2, 3, 4])
+        self.assertEqual([row[0] for row in rows], [1, 2, 3, 4, 5])
 
     def test_reauthentication_is_throttled(self):
         csrf = self.login()

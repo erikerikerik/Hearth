@@ -17,8 +17,8 @@ Everything runs on the machine. No audio is stored; nothing is sent anywhere.
 - **Safety order is unchanged.** Crisis wording is handled by `app/safety.py` before any model is called; those replies are
   spoken as fixed text. The model is never called for them (tested with a model that fails if touched).
 - **Short conversation context** is the last four exchanges, kept in the server process only, per connection. Raw spoken
-  words and audio are not written to disk. Separately, the memory module may extract up to two short durable notes after
-  about four quiet seconds; see `docs/MEMORY.md`. Crisis, fallback and forget turns are never mined.
+  words and audio are not written to disk. Separately, the memory module may extract up to two short durable notes
+  from every three things she said, after about four quiet seconds; see `docs/MEMORY.md`. Crisis, fallback and forget turns are never mined.
 
 ## Transport (deviation, documented)
 

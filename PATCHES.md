@@ -1,6 +1,6 @@
 # Hearth patch ledger
 
-Current build: **`1.3.0-rc1+p015`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
+Current build: **`1.3.0-rc1+p017`**. Product release remains `1.3.0-rc1`; `+pNNN` records changes applied to that release candidate. `personal_use_ready` remains false.
 
 The live folder became a local Git repository on 2026-11-06. The recovered P002 state is commit `9e7fbb9b49d6`. Runtime databases, model environments and other private/generated data are ignored. The public remote is `https://github.com/erikerikerik/Hearth`.
 
@@ -21,6 +21,8 @@ The live folder became a local Git repository on 2026-11-06. The recovered P002 
 | P013 `contrast` | Merged (PR #6) | Contrast measurements and Linux test results below | Push the background back so the words and controls people use stand out |
 | P014 `workshop-3d` | In review (branch `p014-workshop-3d`) | Contrast measurements and Linux test results below | Build the back of house as a modelled, textured and lit 3D room behind the existing controls |
 | P015 `workshop-atmosphere` | In review (branch `p014-workshop-3d`, on top of P014) | Contrast measurements and Linux test results below | Film-style lighting, refracting glass, moonlight and small idle motion in the 3D workshop |
+| P016 `lasting-memory` | In review (branch `p016-lasting-memory`, on top of P015) | Linux test results below | Learn the person over time: find old memories again when they matter and stop losing new ones |
+| P017 `changed-facts` | In review (branch `p016-lasting-memory`, on top of P016) | Linux test results below | Go by what is true now when a new fact contradicts a saved one |
 
 ## P003 repairs
 
@@ -248,3 +250,35 @@ Measured from painted pixels at 1440x900 with the shelf open: the median contras
 Not measured: frame rate, voice-path latency and battery use on a Mac. This patch asks more of the graphics chip than P014 did, and everything here was drawn in software on Linux.
 
 Verification (Linux, synthetic data only): Python 201 tests, 199 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 27 checks passed. Browser acceptance passed on the flat fallback. `tests/workshop_room.mjs` passed on the 3D room with software drawing and now also covers idle motion, reduced motion and the lighter drawing path. The 18 synthetic voice checks were not rerun. Not yet seen on a Mac.
+
+## P016 memory that lasts
+
+What was wrong: saved notes were never deleted, but only about nine short ones fit in a prompt, newest confirmed first. Everything else was never seen again.
+
+- **Lookup.** `find_related` in `app/remember.py` matches what she just said against every saved note. Names and rare words count most. No model call, network or stored index.
+- **New notes get a place.** The four most recent always go in. Before, about nine confirmed notes were enough to keep anything new from being used until it was confirmed or repeated.
+- **Repeats are recognised at any age.** The duplicate check covered only the newest 60 notes. Coming up again now makes a note recent (migration 5, `last_seen_at`), and each note in the prompt shows its month.
+- **Nothing said is skipped.** Notes were taken from the last three things she said, so a long quick stretch lost the rest. Words are now processed three at a time until none wait, and are retried if the local model is down.
+- **"Forget that"** used to miss words not yet written down: they became a note afterwards, and an older note could be deleted instead. Waiting words are now dropped. A melt also covers them.
+
+Not changed: the model and the wording used to ask it for notes, and the shelf. `privacy.md` and `docs/MEMORY.md` describe the new behaviour.
+
+Not measured: reply time on a Mac (notes in the prompt can now total 1,400 characters, up from about 500, and vary by turn), and note quality with the real model and real speech. Lookup over 5,000 synthetic notes took 67 ms on Linux.
+
+Verification (Linux, synthetic data only): Python 215 tests, 213 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 27 checks, browser acceptance and all 18 synthetic voice checks passed. The new tests for lost words, forgetting, melting and old memories were run against P015 and failed there.
+
+## P017 when life changes
+
+What was wrong: a new fact that shared most of its words with a saved one was treated as a repeat. "She no longer lives with Sam" only refreshed "She lives with Sam", and the news was lost. This rule was in every version since P001. Of ten made-up changes and near-matches tried on P016, eight were lost.
+
+- **Repeats are stricter.** `compare` in `app/remember.py` calls a note a repeat only when a saved one already says all of it.
+- **Opposites replace.** "No longer", "not", "stopped" and "used to" mark a change. The new note becomes current, and replies see the old one only as how things were before.
+- **Nothing is destroyed on a guess.** The old note keeps its status and stays on the shelf. It becomes current again if the change is forgotten, if she says it again, or if she keeps or corrects it.
+- **Links hold ids only** (`provenance.replaces`) and are removed when either note is deleted. No migration.
+- The request to the local model gains one sentence asking it to write a changed fact in full. Notes in a prompt now show the day, not the month.
+
+Known limits: a new name, place or number is kept beside the old note, with the later date to be trusted, because words alone cannot tell a move from two similar facts. A fact rephrased with new words can be saved twice.
+
+Not measured: whether the real model writes changes down reliably, and reply time on a Mac.
+
+Verification (Linux, synthetic data only): Python 222 tests, 220 passed, 1 skipped, and the only failure is the macOS-only launcher check (unchanged). JavaScript 27 checks, browser acceptance and all 18 synthetic voice checks passed. All ten made-up changes are now kept.

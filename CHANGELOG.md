@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0-rc1+p016 — memory that lasts
+
+- Hearth looks through everything it has saved when you speak and brings back what fits, however old it is.
+- Things it has only just noticed are used too, even when many older memories are confirmed.
+- Long, quick conversations are remembered in full. Before, only the last three things said were considered.
+- "Forget that" now also works on something you said a moment ago that has not been written down yet.
+
 ## 1.3.0-rc1+p015 — moonlight, and a room that breathes
 
 - Moonlight falls through a tall window you never see, with branches swaying across it. Shafts of it hang in the air, a candle burns on the bench and the flask steams.

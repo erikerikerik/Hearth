@@ -1,6 +1,6 @@
 # Hearth V1 readiness chart
 
-- Build: **`1.3.0-rc1+p015`**
+- Build: **`1.3.0-rc1+p016`**
 - Decision: **public source preview; not personal-use ready**
 - Machine boundary: **one Apple-silicon Mac, loopback only**
 
@@ -23,7 +23,7 @@ This chart separates implemented behavior from evidence still needed. A passing 
 | Authentication | ✅ | Argon2id login/step-up, HttpOnly SameSite cookies, CSRF, per-client throttling and Host validation | Python security tests pass. Production password hash is still an operator setup step. |
 | Voice loop | 🟨 | Authenticated WebSocket: microphone → Whisper → companion → Kokoro → speaker; half-duplex and curtain pause | Synthetic Brave checks pass and the build Mac granted a real microphone after reload. Measure a complete real conversation on the target M3 laptop, including earbuds, reconnects, VAD, latency and echo behavior. |
 | Local language model | 🟨 | Loopback-only Gemma service with deterministic fallback and output filtering | Real service starts and health-checks. Record response quality, failure recovery and latency on the target M3. P008 pins every model to an exact commit with per-file hashes (`models/manifest.json`); re-pin with `scripts/pin_models.py --revision-from-cache` if the build Mac tested a different commit. |
-| Long-term memory | 🟨 | Up to two short derived notes per turn; candidate/reinforced states; recall across restarts; crisis turns excluded | Synthetic tests pass. Validate extraction and recall on real speech. Replace “forget that” deleting the most recent note with a target-and-confirm flow. |
+| Long-term memory | 🟨 | Short derived notes; older ones looked up by what she just said (P016); candidate/reinforced states; recall across restarts; crisis turns excluded | Synthetic tests pass. Validate extraction and recall on real speech. Replace “forget that” deleting the most recent note with a target-and-confirm flow. |
 | Shelf privacy | ✅ | Locked responses omit memory text; curtain locks the shelf | Automated redaction and lock tests pass. Login and shelf authorization should still be separated before personal use. |
 | Deletion / melt | 🟨 | Scheduled background melt, one-time confirmation, WAL truncation, vacuum and runtime sentinel scan | Synthetic deletion proof passes. Purge every derived reference and run the proof against actual target-machine data, temp and future backup locations. |
 | Safety behavior | ⬜ | Deterministic pre-model risk check, no-contact policy, per-sentence output filter and safe fallback | Current keyword baseline is explicitly unreviewed. Requires clinically reviewed policy, uncertain-risk behavior, adversarial evals and documented sign-off. Hearth never contacts anyone. |

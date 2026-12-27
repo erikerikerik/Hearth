@@ -42,6 +42,7 @@ The shell accepts versioned realtime messages through a transport-independent cl
 - Migration 2 adds the development-only conversation ledger.
 - Migration 3 records melt completion.
 - Migration 4 adds corrected and retired memory statuses.
+- Migration 5 adds `memories.last_seen_at`, when a memory last came up. Existing rows start at their creation time.
 
 SQLite enables foreign keys, WAL, `synchronous=FULL` and `secure_delete`. Melt checkpoints the WAL and vacuums. Backups are not implemented, so the UI does not claim to erase them.
 

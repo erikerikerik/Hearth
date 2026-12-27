@@ -6,8 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from app.companion import LlmSettings
-from app.remember import (FORGOT_REPLY, NOTHING_TO_FORGET_REPLY, MemoryKeeper, is_forget_request, parse_extraction,
-                          similarity)
+from app.remember import (FORGOT_REPLY, NOTHING_TO_FORGET_REPLY, PROMPT_MAX_CHARS, PROMPT_MAX_ITEMS, MemoryKeeper,
+                          find_related, is_forget_request, lookup_terms, parse_extraction, similarity)
 from app.store import Store
 from test_voice import FakeEngine, Harness, silence, tone
 
@@ -79,7 +79,7 @@ class StoreAndKeeperTests(unittest.TestCase):
         block = keeper.prompt_block()
         self.assertNotIn("Seeded fixture", block)
         self.assertNotIn("cigars", block)
-        self.assertIn("(habits, tentative) Walks every morning", block)
+        self.assertRegex(block, r"\(habits, tentative, \w{3} \d{4}\) Walks every morning")
 
     def test_empty_memory_never_claims_amnesia(self):
         block = MemoryKeeper(self.store, SETTINGS).prompt_block()
@@ -90,7 +90,7 @@ class StoreAndKeeperTests(unittest.TestCase):
         a = self.store.add_memory("people", "Her sister Maya lives far away.", "confirmed", {"source": "conversation"})
         self.store.add_memory("goals", "Wants to speak up earlier in meetings.", "candidate", {"source": "conversation"})
         lines = [l for l in MemoryKeeper(self.store, SETTINGS).prompt_block().splitlines() if l.startswith("- ")]
-        self.assertTrue(lines[0].startswith("- (people) Her sister Maya"))
+        self.assertTrue(lines[0].startswith("- (people, ") and "Her sister Maya" in lines[0])
         self.assertIn("tentative", lines[1])
         self.assertEqual(a["status"], "confirmed")
 
@@ -142,6 +142,107 @@ class StoreAndKeeperTests(unittest.TestCase):
         MemoryKeeper(self.store, SETTINGS, llm_with([{"category": "goals", "text": "Wants to speak up earlier in meetings."}])).extract_and_store(["x"], "c-1")
         later = MemoryKeeper(self.store, SETTINGS).prompt_block()
         self.assertIn("speak up earlier in meetings", later)
+
+
+class LastingMemoryTests(unittest.TestCase):
+    """She talks to it for a long time. What she said early on must still be there when it matters."""
+
+    PEOPLE = ["Maya", "Theo", "Priya", "Hank", "Lucia", "Omar", "Greta", "Felix", "Nadia", "Boris"]
+    TOPICS = ["pottery", "swimming", "guitar", "gardening", "baking", "chess", "running", "sewing", "painting", "sailing"]
+
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.store = make_store(self.tmp.name)
+        self.keeper = MemoryKeeper(self.store, SETTINGS)
+
+    def tearDown(self):
+        self.store.close()
+        self.tmp.cleanup()
+
+    def add(self, text, status="confirmed", category="people"):
+        return self.store.add_memory(category, text, status, {"source": "conversation"})
+
+    def notes(self, *args):
+        return [l for l in self.keeper.prompt_block(*args).splitlines() if l.startswith("- ")]
+
+    def fill(self, count, status="confirmed"):
+        for i in range(count):
+            self.add("%s from the %s group number %d is an acquaintance." % (
+                self.PEOPLE[i % 10], self.TOPICS[(i // 10) % 10], i), status)
+
+    def test_an_old_memory_comes_back_when_she_mentions_it(self):
+        self.add("Her sister Wren moved to Oslo last spring.")
+        self.fill(400)
+        self.assertFalse([l for l in self.notes() if "Wren" in l])            # not carried all the time
+        for said in ("I called Wren last night", "wren's birthday is soon", "I keep thinking about Oslo", "my sister is upset with me"):
+            self.assertIn("Wren", self.notes(said)[0], said)
+
+    def test_what_she_said_just_before_still_counts(self):
+        self.add("Her sister Wren moved to Oslo last spring.")
+        self.fill(100)
+        self.assertTrue([l for l in self.notes("She called again and I didn't pick up", "I had a fight with Wren") if "Wren" in l])
+
+    def test_unrelated_talk_does_not_drag_old_memories_in(self):
+        rows = [self.add("Her sister Wren moved to Oslo last spring."), self.add("Her manager schedules Thursday meetings.")]
+        self.assertEqual(find_related(rows, "I am just so tired today, you know?"), [])
+        self.assertEqual(find_related(rows, ""), [])
+
+    def test_names_and_everyday_words_are_matched(self):
+        for said, note in (("My mom is visiting", "Her mother worries about money."),
+                           ("we were planning the garden", "Has plans for a garden behind the house."),
+                           ("Zoë wrote to me", "Zoë is a friend from school."),
+                           ("Jo's being weird", "Jo is her roommate."),
+                           ("my kids are loud", "Her children start school soon.")):
+            self.assertTrue(lookup_terms(said) & lookup_terms(note), (said, note))
+
+    def test_new_things_are_used_even_when_many_are_confirmed(self):
+        self.fill(40, "confirmed")
+        self.add("Started learning the cello this week.", "candidate", "habits")
+        self.assertTrue([l for l in self.notes("hello") if "cello" in l and "tentative" in l])
+
+    def test_the_prompt_stays_small(self):
+        for i in range(60):
+            self.add(("Her friend Wren %d " % i) + "x" * 170)
+        lines = self.notes("Wren again")
+        self.assertLessEqual(len(lines), PROMPT_MAX_ITEMS)
+        self.assertLessEqual(sum(len(l) + 1 for l in lines), PROMPT_MAX_CHARS)
+
+    def test_repeating_an_old_memory_refreshes_it_instead_of_copying_it(self):
+        old = self.add("Dana, a coworker, often talks over her in meetings.")
+        self.store._conn.execute("UPDATE memories SET last_seen_at=1 WHERE id=?", (old["id"],))
+        self.fill(80)
+        self.keeper.llm_call = llm_with([{"category": "people", "text": "Her coworker Dana talks over her in meetings."}])
+        changes = self.keeper.extract_and_store(["Dana did it again"], "c")
+        self.assertEqual([(c.op, c.id, c.status) for c in changes], [("reinforced", old["id"], "confirmed")])
+        self.assertEqual(self.store.memories_for_prompt()[0]["id"], old["id"])
+        self.assertTrue([l for l in self.notes("hello") if "Dana" in l])
+
+    def test_retired_and_deleted_memories_are_never_looked_up(self):
+        self.add("Her sister Wren moved to Oslo last spring.", "retired")
+        gone = self.add("Wren owes her an apology for the wedding.")
+        self.store.delete_memory(gone["id"])
+        self.assertEqual(self.notes("Wren"), [])
+        self.assertEqual(self.notes("Seeded Dana the synthetic coworker"), [])
+
+    def test_memories_from_before_this_patch_are_kept(self):
+        import sqlite3
+        from app.store import MIGRATIONS
+        path = Path(self.tmp.name) / "old.sqlite3"
+        db = sqlite3.connect(str(path))
+        db.execute("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at REAL NOT NULL)")
+        for version, sql in MIGRATIONS[:4]:
+            db.executescript(sql)
+            db.execute("INSERT INTO schema_migrations VALUES(?,0)", (version,))
+        db.execute("INSERT INTO app_meta VALUES('synthetic_seeded','1')")
+        db.execute("INSERT INTO memories VALUES(9,'people','Her sister Wren moved to Oslo.','confirmed','{\"source\":\"conversation\"}',1234.5)")
+        db.commit()
+        db.close()
+        store = Store(path, SYNTH, [], {})
+        try:
+            self.assertEqual(store.memories_for_prompt(), [{"id": 9, "category": "people", "text": "Her sister Wren moved to Oslo.",
+                                                            "status": "confirmed", "last_seen_at": 1234.5}])
+        finally:
+            store.close()
 
 
 class VoiceMemoryTests(unittest.IsolatedAsyncioTestCase):
@@ -229,6 +330,77 @@ class VoiceMemoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.memories_for_prompt(), [])
         await h.session.flush_memory()
         self.assertEqual(len(self.store.memories_for_prompt()), 1)
+
+    async def test_nothing_is_dropped_in_a_long_quick_conversation(self):
+        mined = []
+
+        def llm(base_url, model, messages, **kwargs):
+            if "keep notes" in messages[0]["content"]:
+                mined.append(messages[1]["content"].split("She said:\n")[1])
+                yield "[]"
+            else:
+                yield "I hear you."
+        h = self.harness(llm)
+        h.session.memory_delay = 60                       # she never leaves a quiet moment
+        for i in range(10):
+            h.engine.heard = "Synthetic remark number %d about pottery." % i
+            await self.talk(h)
+        await h.session.flush_memory()
+        heard = "\n".join(mined)
+        for i in range(10):
+            self.assertIn("remark number %d " % i, heard)
+
+    async def test_words_wait_when_the_model_is_down(self):
+        good, down, mined = llm_with(self.FACT), [True], []
+
+        def llm(base_url, model, messages, **kwargs):
+            if "keep notes" in messages[0]["content"]:
+                if down[0]:
+                    raise ConnectionError("down")
+                mined.append(messages[1]["content"])
+            yield from good(base_url, model, messages, **kwargs)
+        h = self.harness(llm)
+        await self.talk(h)
+        await self.settle(h)
+        self.assertEqual(self.store.memories_for_prompt(), [])
+        down[0] = False
+        h.engine.heard = "Something else entirely."
+        await self.talk(h)
+        await self.settle(h)
+        self.assertIn("Dana talked over me again today.", mined[0])
+        self.assertEqual(len(self.store.memories_for_prompt()), 1)
+
+    async def test_forget_before_it_was_written_down(self):
+        kept = self.store.add_memory("goals", "Wants to speak up earlier in meetings.", "confirmed", {"source": "conversation"})
+        llm = llm_with(self.FACT)
+        h = self.harness(llm)
+        h.session.memory.last_touched = kept["id"]
+        h.session.memory_delay = 60
+        await self.talk(h)
+        h.engine.heard = "Forget that."
+        await self.talk(h)
+        await h.session.flush_memory()
+        self.assertEqual(h.engine.spoken[-1][0], FORGOT_REPLY)
+        self.assertFalse([c for c in llm.calls if "keep notes" in c])          # never turned into a note
+        self.assertEqual([r["id"] for r in self.store.memories_for_prompt()], [kept["id"]])   # and nothing older was lost
+
+    async def test_melt_covers_words_still_waiting(self):
+        h = self.harness(llm_with(self.FACT))
+        h.session.memory_delay = 60
+        await self.talk(h)
+        self.store.schedule_melt(1.0)
+        self.assertTrue(self.store.execute_due_melt())
+        await h.session.flush_memory()
+        self.assertEqual(self.store.memories_for_prompt(), [])
+
+    async def test_an_old_memory_reaches_the_reply_when_she_mentions_it(self):
+        self.store.add_memory("people", "Her sister Wren moved to Oslo last spring.", "confirmed", {"source": "conversation"})
+        for i in range(100):
+            self.store.add_memory("habits", "Synthetic pottery note number %d for the shelf." % i, "confirmed", {"source": "conversation"})
+        llm = llm_with([])
+        h = self.harness(llm, engine=FakeEngine("I miss Wren so much."))
+        await self.talk(h)
+        self.assertIn("Her sister Wren moved to Oslo", [c for c in llm.calls if "keep notes" not in c][0])
 
 
 if __name__ == "__main__":
